@@ -5,8 +5,11 @@
   "description": "Веб-сервис мониторинга неисправностей академии — Frontend + API (часть №2 ТЗ)",
   "scripts": {
     "dev": "next dev",
+    "dev:lan": "next dev -H 0.0.0.0",
     "build": "next build",
     "start": "next start",
+    "start:lan": "next start -H 0.0.0.0",
+    "lan:info": "node scripts/lan-info.mjs",
     "typecheck": "tsc --noEmit",
     "setup:local": "node scripts/setup-local.mjs",
     "smoke": "node scripts/api-smoke.mjs"
