@@ -27,12 +27,8 @@ function PlanBlueprint() {
     >
       <defs>
         <pattern id="plan-dots" width="22" height="22" patternUnits="userSpaceOnUse">
-          <circle cx="1.2" cy="1.2" r="1.1" fill="rgba(12,18,32,0.10)" />
+          <circle cx="1.2" cy="1.2" r="1.1" fill="var(--plan-dot)" />
         </pattern>
-        <linearGradient id="teacher-table" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
-          <stop offset="100%" stopColor="#f1ede4" stopOpacity="0.95" />
-        </linearGradient>
       </defs>
       <rect width="500" height="400" fill="url(#plan-dots)" />
 
@@ -43,14 +39,29 @@ function PlanBlueprint() {
           width="176"
           height="42"
           rx="14"
-          fill="url(#teacher-table)"
-          stroke="rgba(12,18,32,0.08)"
+          fill="var(--plan-desk)"
+          stroke="var(--plan-desk-edge)"
         />
-        <rect x="225" y="12" width="50" height="25" rx="7" fill="#17233e" opacity="0.82" />
-        <rect x="245" y="36" width="10" height="7" rx="2" fill="rgba(12,18,32,0.2)" />
+        <rect
+          x="225"
+          y="12"
+          width="50"
+          height="25"
+          rx="7"
+          fill="var(--plan-monitor)"
+          opacity="0.9"
+        />
+        <rect
+          x="245"
+          y="36"
+          width="10"
+          height="7"
+          rx="2"
+          fill="var(--plan-monitor-edge)"
+        />
         <path
           d="M186 49h54M266 49h54"
-          stroke="rgba(12,18,32,0.12)"
+          stroke="var(--plan-seat-line)"
           strokeWidth="3"
           strokeLinecap="round"
         />
@@ -58,7 +69,7 @@ function PlanBlueprint() {
           x="250"
           y="84"
           textAnchor="middle"
-          fill="rgba(12,18,32,0.28)"
+          fill="var(--plan-hint)"
           fontSize="9"
           fontFamily="var(--font-manrope)"
           fontWeight="700"
@@ -68,7 +79,7 @@ function PlanBlueprint() {
         </text>
       </g>
 
-      <g fill="rgba(36,87,245,0.10)" stroke="rgba(36,87,245,0.18)">
+      <g fill="var(--plan-window-bg)" stroke="var(--plan-window-line)">
         <rect x="3" y="116" width="9" height="82" rx="4" />
         <rect x="3" y="214" width="9" height="82" rx="4" />
         <rect x="488" y="116" width="9" height="82" rx="4" />
@@ -82,12 +93,12 @@ function PlanBlueprint() {
           width="46"
           height="8"
           rx="4"
-          fill="rgba(12,18,32,0.08)"
+          fill="var(--plan-door)"
         />
         <path
           d="M448 376a18 18 0 0 1 26 0"
           fill="none"
-          stroke="rgba(12,18,32,0.11)"
+          stroke="var(--plan-seat-line)"
           strokeWidth="2"
           strokeLinecap="round"
         />
@@ -107,7 +118,7 @@ export function RoomPlan({
   return (
     <div className="plan-surface">
       <PlanBlueprint />
-      <span className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-ink/[0.06] bg-white/70 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-muted backdrop-blur">
+      <span className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full border border-ink/[0.06] bg-surface/70 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-muted backdrop-blur">
         <Icon name="monitor" size={11} />
         {workstations.length} ПК
       </span>
@@ -136,7 +147,7 @@ export function RoomPlan({
               )}
             />
             {isSelected && (
-              <span className="absolute -right-1.5 -top-1.5 flex size-5 animate-pop items-center justify-center rounded-full bg-brand text-white shadow-[0_6px_12px_-4px_rgba(36,87,245,0.8)]">
+              <span className="absolute -right-1.5 -top-1.5 flex size-5 animate-pop items-center justify-center rounded-full bg-brand-solid text-white shadow-[0_6px_12px_-4px_rgba(36,87,245,0.8)]">
                 <Icon name="check" size={11} strokeWidth={2.8} />
               </span>
             )}

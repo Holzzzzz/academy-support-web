@@ -282,7 +282,7 @@ export function AdminExperience({ initialTicketId }: AdminExperienceProps) {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <div className="flex items-center gap-3 rounded-[18px] border border-line bg-white px-3.5 py-2.5 shadow-sm">
+          <div className="flex items-center gap-3 rounded-[18px] border border-line bg-surface px-3.5 py-2.5 shadow-sm">
             <span className="flex size-9 items-center justify-center rounded-xl bg-brand-soft text-brand">
               <Icon name="sparkles" size={17} />
             </span>
@@ -357,7 +357,7 @@ export function AdminExperience({ initialTicketId }: AdminExperienceProps) {
                   onClick={() => setStatusFilter(card.value)}
                   aria-pressed={active}
                   className={cn(
-                    "group relative flex items-center gap-3.5 rounded-[24px] border bg-white p-4 text-left shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-ink/15 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15",
+                    "group relative flex items-center gap-3.5 rounded-[24px] border bg-surface p-4 text-left shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-ink/15 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15",
                     active
                       ? "border-brand ring-4 ring-brand/10"
                       : "border-line",
@@ -510,7 +510,7 @@ export function AdminExperience({ initialTicketId }: AdminExperienceProps) {
                             type="button"
                             onClick={() => void changeStatus(ticket, nextStatus)}
                             disabled={updatingId !== null}
-                            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-ink px-3 text-[11px] font-bold text-white transition hover:bg-brand focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-night px-3 text-[11px] font-bold text-white transition hover:bg-brand-solid focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {isUpdating ? (
                               <Spinner size={14} />

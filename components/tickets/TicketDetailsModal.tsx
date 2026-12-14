@@ -87,7 +87,7 @@ export function TicketDetailsModal({
         </div>
 
         {admin && onStatusChange && (
-          <div className="mt-5 rounded-[22px] border border-line bg-white p-3.5">
+          <div className="mt-5 rounded-[22px] border border-line bg-surface p-3.5">
             <div className="mb-2.5 flex items-center justify-between gap-3 px-0.5">
               <p className="text-[12px] font-bold text-ink">Статус заявки</p>
               {updating && (
@@ -111,8 +111,8 @@ export function TicketDetailsModal({
                     className={cn(
                       "flex flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-3 text-[11px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15 disabled:cursor-default",
                       active
-                        ? "border-transparent bg-ink text-white shadow-button"
-                        : "border-ink/[0.07] bg-white text-muted hover:border-ink/15 hover:bg-cream hover:text-ink",
+                        ? "border-transparent bg-night text-white shadow-button"
+                        : "border-ink/[0.07] bg-surface text-muted hover:border-ink/15 hover:bg-cream hover:text-ink",
                       updating && !active && "opacity-50",
                     )}
                   >
@@ -142,7 +142,7 @@ export function TicketDetailsModal({
 
         <section className="mt-4" aria-label="Описание проблемы">
           <h3 className="mb-2 text-[12px] font-bold text-muted">Описание проблемы</h3>
-          <div className="rounded-[22px] border border-line bg-white p-4">
+          <div className="rounded-[22px] border border-line bg-surface p-4">
             <p className="whitespace-pre-wrap text-[13px] leading-6 text-ink-soft">
               {ticket.description}
             </p>
@@ -150,7 +150,7 @@ export function TicketDetailsModal({
         </section>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <section className="rounded-[22px] border border-line bg-white p-4" aria-label="Аудитория">
+          <section className="rounded-[22px] border border-line bg-surface p-4" aria-label="Аудитория">
             <h3 className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
               Аудитория
             </h3>
@@ -159,7 +159,7 @@ export function TicketDetailsModal({
             </p>
             <p className="mt-1.5 text-[11px] text-muted">{ticket.room.floor} этаж</p>
           </section>
-          <section className="rounded-[22px] border border-line bg-white p-4" aria-label="Компьютеры">
+          <section className="rounded-[22px] border border-line bg-surface p-4" aria-label="Компьютеры">
             <h3 className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
               Компьютеры
             </h3>
@@ -180,7 +180,7 @@ export function TicketDetailsModal({
           </section>
         </div>
 
-        <section className="mt-4 flex items-center gap-3 rounded-[22px] border border-line bg-white p-4">
+        <section className="mt-4 flex items-center gap-3 rounded-[22px] border border-line bg-surface p-4">
           <Avatar
             initials={initialsOf(author.first_name, author.last_name)}
             size="md"

@@ -200,7 +200,7 @@ function ScannerContent({ onClose }: { onClose: () => void }) {
     <div className="p-5 sm:p-6">
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand text-white shadow-[0_12px_28px_-14px_rgba(36,87,245,0.9)]">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-solid text-white shadow-[0_12px_28px_-14px_rgba(36,87,245,0.9)]">
             <Icon name="qr" size={22} />
           </span>
           <div>
@@ -225,7 +225,7 @@ function ScannerContent({ onClose }: { onClose: () => void }) {
         </button>
       </div>
 
-      <div className="relative mt-5 overflow-hidden rounded-[24px] bg-ink">
+      <div className="relative mt-5 overflow-hidden rounded-[24px] bg-night">
         <div
           id="qr-scanner-region"
           className="aspect-square w-full"
@@ -233,7 +233,7 @@ function ScannerContent({ onClose }: { onClose: () => void }) {
         />
 
         {status === "starting" && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ink text-white">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-night text-white">
             <Spinner size={26} className="text-white/80" />
             <p className="text-[12px] font-semibold text-white/70">Включаем камеру…</p>
             <p className="max-w-[240px] text-center text-[11px] leading-5 text-white/35">
@@ -255,14 +255,14 @@ function ScannerContent({ onClose }: { onClose: () => void }) {
         )}
 
         {status === "resolving" && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ink/80 text-white backdrop-blur-sm">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/75 text-white backdrop-blur-sm">
             <Spinner size={26} />
             <p className="text-[12px] font-semibold text-white/80">Ищем компьютер…</p>
           </div>
         )}
 
         {status === "error" && (
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-ink px-6 text-center text-white">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-night px-6 text-center text-white">
             <span className="flex size-14 items-center justify-center rounded-2xl bg-red-400/15 text-red-300">
               <Icon name="alertTriangle" size={25} />
             </span>

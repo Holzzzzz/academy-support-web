@@ -91,7 +91,7 @@ export function Modal({
     <div className="fixed inset-0 z-[100] flex items-end justify-center sm:items-center sm:p-6">
       <div
         className={cn(
-          "absolute inset-0 animate-fade-in bg-ink/55 backdrop-blur-[3px]",
+          "absolute inset-0 animate-fade-in bg-black/60 backdrop-blur-[3px]",
           overlayClassName,
         )}
         onClick={onClose}

@@ -197,7 +197,7 @@ export function TicketsExperience() {
       ) : (
         <>
           <div
-            className="mt-6 flex w-fit max-w-full gap-1 overflow-x-auto rounded-2xl border border-line bg-white p-1 shadow-sm"
+            className="mt-6 flex w-fit max-w-full gap-1 overflow-x-auto rounded-2xl border border-line bg-surface p-1 shadow-sm"
             role="group"
             aria-label="Фильтр по статусу"
           >
@@ -212,7 +212,7 @@ export function TicketsExperience() {
                   className={cn(
                     "inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-[12px] font-bold transition-all duration-200",
                     active
-                      ? "bg-ink text-white shadow-[0_8px_18px_-10px_rgba(12,18,32,0.6)]"
+                      ? "bg-night text-white shadow-[0_8px_18px_-10px_rgba(12,18,32,0.6)]"
                       : "text-muted hover:bg-cream hover:text-ink",
                   )}
                 >

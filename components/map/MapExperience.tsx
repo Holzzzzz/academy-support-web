@@ -216,7 +216,7 @@ export function MapExperience() {
                         className={cn(
                           "rounded-full px-3 py-1.5 text-[11px] font-bold transition",
                           floor?.id === item.id
-                            ? "bg-white text-ink shadow-sm"
+                            ? "bg-surface text-ink shadow-sm"
                             : "text-muted hover:text-ink",
                         )}
                       >
@@ -270,7 +270,7 @@ export function MapExperience() {
           </section>
 
           <aside className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-[94px] lg:self-start">
-            <div className="relative overflow-hidden rounded-[30px] bg-ink p-6 text-white shadow-float">
+            <div className="relative overflow-hidden rounded-[30px] bg-night p-6 text-white shadow-float">
               <div
                 className="pointer-events-none absolute inset-0 opacity-60"
                 style={{

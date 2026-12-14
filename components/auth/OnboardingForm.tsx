@@ -9,6 +9,7 @@ import { LogoutButton } from "@/components/auth/LogoutButton";
 import { apiRequest } from "@/lib/client/api";
 import type { SessionUser, UserRole } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 
 interface OnboardingFormProps {
   initialUser: SessionUser;
@@ -76,12 +77,15 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
       <div className="container-app relative flex min-h-dvh flex-col py-5 sm:py-7">
         <header className="flex items-center justify-between">
           <Logo />
-          <LogoutButton className="text-muted" />
+          <div className="flex items-center gap-1">
+            <ThemeToggle />
+            <LogoutButton iconOnly />
+          </div>
         </header>
 
         <div className="flex flex-1 items-center justify-center py-7 sm:py-10">
-          <div className="grid w-full max-w-[1040px] animate-fade-up overflow-hidden rounded-[34px] border border-white/70 bg-white shadow-float lg:grid-cols-[0.78fr_1.22fr]">
-            <aside className="relative hidden overflow-hidden bg-ink p-9 text-white lg:flex lg:flex-col lg:justify-between">
+          <div className="grid w-full max-w-[1040px] animate-fade-up overflow-hidden rounded-[34px] border border-line bg-surface shadow-float lg:grid-cols-[0.78fr_1.22fr]">
+            <aside className="relative hidden overflow-hidden bg-night p-9 text-white lg:flex lg:flex-col lg:justify-between">
               <div
                 className="pointer-events-none absolute inset-0 opacity-60"
                 style={{
@@ -130,7 +134,7 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
                       className={cn(
                         "flex size-6 items-center justify-center rounded-full text-[10px] font-bold",
                         item.state === "done" && "bg-emerald-400/15 text-emerald-300",
-                        item.state === "active" && "bg-[#ffc35c] text-ink",
+                        item.state === "active" && "bg-[#ffc35c] text-night",
                         item.state === "next" && "border border-white/10 text-white/35",
                       )}
                     >
@@ -224,7 +228,7 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
                   <div
                     role="radiogroup"
                     aria-label="Роль в сервисе"
-                    className="grid grid-cols-2 gap-3"
+                    className="grid grid-cols-1 gap-3 sm:grid-cols-2"
                   >
                     {(
                       [
@@ -264,13 +268,13 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
                             "group relative flex items-center gap-3 rounded-[20px] border p-3.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/20",
                             active
                               ? "border-brand bg-brand-soft/70 shadow-[0_0_0_3px_rgba(36,87,245,0.08)]"
-                              : "border-line bg-white hover:border-ink/15 hover:bg-cream",
+                              : "border-line bg-surface hover:border-ink/15 hover:bg-cream",
                           )}
                         >
                           <span
                             className={cn(
                               "flex size-10 shrink-0 items-center justify-center rounded-xl transition-colors",
-                              active ? "bg-brand text-white" : "bg-paper text-muted",
+                              active ? "bg-brand-solid text-white" : "bg-paper text-muted",
                             )}
                           >
                             <Icon name={option.icon} size={18} />
@@ -292,8 +296,8 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
                             className={cn(
                               "ml-auto flex size-5 shrink-0 items-center justify-center rounded-full border transition-all",
                               active
-                                ? "border-brand bg-brand text-white"
-                                : "border-ink/15 bg-white text-transparent",
+                                ? "border-brand bg-brand-solid text-white"
+                              : "border-ink/15 bg-surface text-transparent",
                             )}
                           >
                             <Icon name="check" size={11} strokeWidth={2.8} />

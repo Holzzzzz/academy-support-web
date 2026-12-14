@@ -5,6 +5,7 @@ interface LogoProps {
   inverted?: boolean;
   compact?: boolean;
   href?: string | null;
+  hideSubtitleOnMobile?: boolean;
   className?: string;
 }
 
@@ -47,7 +48,13 @@ export function BrandMark({ className }: { className?: string }) {
   );
 }
 
-export function Logo({ inverted = false, compact = false, href = "/", className }: LogoProps) {
+export function Logo({
+  inverted = false,
+  compact = false,
+  href = "/",
+  hideSubtitleOnMobile = false,
+  className,
+}: LogoProps) {
   const content = (
     <span className={cn("flex items-center gap-2.5", className)}>
       <BrandMark />
@@ -65,6 +72,7 @@ export function Logo({ inverted = false, compact = false, href = "/", className 
             className={cn(
               "mt-1 text-[9px] font-bold uppercase tracking-[0.16em]",
               inverted ? "text-white/45" : "text-muted",
+              hideSubtitleOnMobile && "hidden sm:block",
             )}
           >
             сервис неисправностей

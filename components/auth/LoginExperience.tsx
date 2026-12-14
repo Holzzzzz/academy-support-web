@@ -6,6 +6,7 @@ import { Logo } from "@/components/brand/Logo";
 import { Icon } from "@/components/ui/Icon";
 import { Spinner } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { ApiClientError, apiRequest } from "@/lib/client/api";
 import type {
   AuthInitData,
@@ -127,8 +128,8 @@ function ProviderButton({
       className={cn(
         "group flex w-full items-center gap-3.5 rounded-[22px] p-3 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25 active:scale-[0.985] disabled:cursor-wait",
         isTelegram
-          ? "bg-ink text-white shadow-button hover:bg-[#1a2742]"
-          : "border border-line bg-white text-ink hover:border-ink/15 hover:bg-cream",
+          ? "bg-night text-white shadow-button hover:bg-[#1a2742]"
+          : "border border-line bg-surface text-ink hover:border-ink/15 hover:bg-cream",
       )}
     >
       <span
@@ -347,7 +348,7 @@ export function LoginExperience() {
       <div className="pointer-events-none absolute -left-40 bottom-0 size-[460px] rounded-full bg-amber/10 blur-[110px]" />
 
       <div className="relative mx-auto flex min-h-dvh max-w-[1500px] flex-col lg:flex-row">
-        <section className="relative isolate flex flex-col overflow-hidden bg-ink px-6 pb-24 pt-7 text-white sm:px-10 lg:w-[55%] lg:justify-between lg:rounded-r-[48px] lg:px-12 lg:pb-12 lg:pt-11 xl:px-16">
+        <section className="relative isolate flex flex-col overflow-hidden bg-night px-6 pb-20 pt-7 text-white sm:px-10 sm:pb-24 lg:w-[55%] lg:justify-between lg:rounded-r-[48px] lg:px-12 lg:pb-12 lg:pt-11 xl:px-16">
           <div
             className="pointer-events-none absolute inset-0 opacity-70"
             style={{
@@ -376,12 +377,12 @@ export function LoginExperience() {
               <br />
               <span className="text-[#ffc56b]">Мы уже рядом.</span>
             </h1>
-            <p className="mt-6 max-w-[500px] text-pretty text-[15px] leading-7 text-white/55">
+            <p className="mt-6 hidden max-w-[500px] text-pretty text-[15px] leading-7 text-white/55 sm:block">
               Выберите аудиторию, отметьте неисправные ПК и опишите проблему.
               ИИ-помощник подскажет, что можно исправить прямо сейчас, а админ
               получит заявку с фото и видео.
             </p>
-            <div className="mt-7 flex flex-wrap gap-2">
+            <div className="mt-7 hidden flex-wrap gap-2 sm:flex">
               {[
                 { icon: "lock" as const, label: "Без паролей" },
                 { icon: "bolt" as const, label: "Заявка за минуту" },
@@ -402,7 +403,10 @@ export function LoginExperience() {
         </section>
 
         <section className="relative flex flex-1 items-start justify-center px-4 pb-12 sm:px-8 lg:items-center lg:px-12 lg:py-12">
-          <div className="relative -mt-14 w-full max-w-[430px] animate-fade-up rounded-[30px] border border-white/70 bg-white p-5 shadow-float sm:p-8 lg:mt-0 lg:border-transparent lg:bg-transparent lg:p-0 lg:shadow-none">
+          <div className="relative -mt-14 w-full max-w-[430px] animate-fade-up rounded-[30px] border border-line bg-surface p-5 shadow-float sm:p-8 lg:mt-0 lg:border-transparent lg:bg-transparent lg:p-0 lg:shadow-none">
+            <div className="mb-3 flex items-center justify-end">
+              <ThemeToggle />
+            </div>
             {finishing ? (
               <div className="flex flex-col items-center justify-center py-16 text-center">
                 <span className="relative flex size-20 items-center justify-center">
@@ -456,7 +460,7 @@ export function LoginExperience() {
                 )}
 
                 <div className="mt-6 flex items-start gap-3 rounded-[20px] border border-line bg-cream/80 p-4">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-ink-soft shadow-sm">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface text-ink-soft shadow-sm">
                     <Icon name="user" size={17} />
                   </span>
                   <div>

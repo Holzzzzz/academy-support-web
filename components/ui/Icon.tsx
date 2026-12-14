@@ -47,7 +47,9 @@ export type IconName =
   | "chevronLeft"
   | "dots"
   | "spinner"
-  | "shield";
+  | "shield"
+  | "sun"
+  | "moon";
 
 interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
@@ -261,6 +263,15 @@ const STROKE_ICONS: Partial<Record<IconName, React.ReactNode>> = {
       <path d="M12 3 5 6v6c0 4.2 2.8 7.7 7 9 4.2-1.3 7-4.8 7-9V6l-7-3Z" />
       <path d="m9 12 2 2 4-4" />
     </>
+  ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4.2" />
+      <path d="M12 2.5v2.3M12 19.2v2.3M2.5 12h2.3M19.2 12h2.3M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" />
+    </>
+  ),
+  moon: (
+    <path d="M20.5 15.2A8.5 8.5 0 0 1 8.8 3.5 8.5 8.5 0 1 0 20.5 15.2Z" />
   ),
 };
 

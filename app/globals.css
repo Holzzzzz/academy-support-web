@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme {
   --font-sans: var(--font-manrope), "Manrope", ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains), "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
@@ -12,8 +14,12 @@
   --color-ink-soft: #2b3447;
   --color-muted: #687386;
   --color-line: #e5e0d6;
+  --color-night: #0c1220;
   --color-brand: #2457f5;
   --color-brand-deep: #173fb9;
+  --color-brand-solid: #2457f5;
+  --color-brand-solid-hover: #173fb9;
+  --color-brand-ink: #173fb9;
   --color-brand-soft: #e8eeff;
   --color-green: #139a65;
   --color-green-soft: #e5f6ee;
@@ -41,6 +47,118 @@
   --animate-shimmer: shimmer 1.7s linear infinite;
   --animate-bounce-soft: bounce-soft 1.4s ease-in-out infinite;
   --animate-bar: bar-progress 1.6s ease-in-out infinite;
+}
+
+/*
+ * Семантические токены темы.
+ * Tailwind-утилиты ссылаются на --color-*, поэтому переопределение в
+ * [data-theme="dark"] автоматически перекрашивает весь интерфейс.
+ * «ink» — цвет текста (в тёмной теме светлый), «night» — всегда тёмные
+ * акцентные поверхности: шапка входа, карточка статуса, активные таблетки.
+ */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --glass-bg: rgba(244, 241, 234, 0.82);
+  --selection-bg: #cdd9ff;
+  --selection-fg: #0c1220;
+  --scrollbar-thumb: rgba(12, 18, 32, 0.16);
+  --scrollbar-thumb-hover: rgba(12, 18, 32, 0.28);
+  --skeleton-base: #e9e5dc;
+  --skeleton-highlight: rgba(255, 255, 255, 0.55);
+  --grid-color: rgba(12, 18, 32, 0.045);
+  --dot-color: rgba(12, 18, 32, 0.13);
+  --blueprint-grid: rgba(12, 18, 32, 0.045);
+  --blueprint-line: rgba(12, 18, 32, 0.07);
+  --blueprint-line-strong: rgba(12, 18, 32, 0.16);
+  --blueprint-text: rgba(12, 18, 32, 0.25);
+  --blueprint-faint: rgba(12, 18, 32, 0.13);
+  --blueprint-surface: rgba(255, 255, 255, 0.45);
+  --blueprint-surface-strong: rgba(255, 255, 255, 0.7);
+  --blueprint-corridor: rgba(255, 255, 255, 0.65);
+  --blueprint-plant: rgba(19, 154, 101, 0.5);
+  --blueprint-plant-soft: rgba(19, 154, 101, 0.35);
+  --blueprint-entry-bg: rgba(36, 87, 245, 0.12);
+  --blueprint-entry-line: rgba(36, 87, 245, 0.65);
+  --plan-dot: rgba(12, 18, 32, 0.1);
+  --plan-desk: #ffffff;
+  --plan-desk-edge: rgba(12, 18, 32, 0.08);
+  --plan-desk-line: rgba(12, 18, 32, 0.12);
+  --plan-monitor: #17233e;
+  --plan-monitor-edge: rgba(12, 18, 32, 0.2);
+  --plan-seat-line: rgba(12, 18, 32, 0.12);
+  --plan-window-bg: rgba(36, 87, 245, 0.1);
+  --plan-window-line: rgba(36, 87, 245, 0.18);
+  --plan-door: rgba(12, 18, 32, 0.08);
+  --plan-hint: rgba(12, 18, 32, 0.28);
+  --room-inset: rgba(255, 255, 255, 0.75);
+  --room-shadow: rgba(12, 18, 32, 0.5);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: #070c15;
+  --color-paper-deep: #0e1728;
+  --color-cream: #111a2a;
+  --color-surface: #0f1726;
+  --color-ink: #f2f5fc;
+  --color-ink-soft: #cbd4e3;
+  --color-muted: #8c99ad;
+  --color-line: #243146;
+  --color-night: #152033;
+  --color-brand: #7c98ff;
+  --color-brand-deep: #3154d2;
+  --color-brand-solid: #3f63e8;
+  --color-brand-solid-hover: #3154d2;
+  --color-brand-ink: #b6c5ff;
+  --color-brand-soft: #17264a;
+  --color-green: #3ddc97;
+  --color-green-soft: #103327;
+  --color-amber: #ffc857;
+  --color-amber-soft: #3a2c0e;
+  --color-red: #ff7b72;
+  --color-red-soft: #3a191c;
+  --color-teal: #5ad8d2;
+  --color-teal-soft: #0e3032;
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 20px 55px -30px rgba(0, 0, 0, 0.85);
+  --shadow-float: 0 35px 90px -35px rgba(0, 0, 0, 0.78);
+  --shadow-button: 0 14px 30px -14px rgba(0, 0, 0, 0.68);
+
+  --glass-bg: rgba(7, 12, 21, 0.78);
+  --selection-bg: #243b7a;
+  --selection-fg: #f4f6ff;
+  --scrollbar-thumb: rgba(255, 255, 255, 0.16);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+  --skeleton-base: #172134;
+  --skeleton-highlight: rgba(255, 255, 255, 0.06);
+  --grid-color: rgba(255, 255, 255, 0.045);
+  --dot-color: rgba(255, 255, 255, 0.12);
+  --blueprint-grid: rgba(255, 255, 255, 0.04);
+  --blueprint-line: rgba(255, 255, 255, 0.07);
+  --blueprint-line-strong: rgba(255, 255, 255, 0.15);
+  --blueprint-text: rgba(255, 255, 255, 0.25);
+  --blueprint-faint: rgba(255, 255, 255, 0.12);
+  --blueprint-surface: rgba(255, 255, 255, 0.035);
+  --blueprint-surface-strong: rgba(255, 255, 255, 0.06);
+  --blueprint-corridor: rgba(255, 255, 255, 0.035);
+  --blueprint-plant: rgba(61, 220, 151, 0.5);
+  --blueprint-plant-soft: rgba(61, 220, 151, 0.35);
+  --blueprint-entry-bg: rgba(124, 152, 255, 0.14);
+  --blueprint-entry-line: rgba(124, 152, 255, 0.7);
+  --plan-dot: rgba(255, 255, 255, 0.07);
+  --plan-desk: #131d2e;
+  --plan-desk-edge: rgba(255, 255, 255, 0.1);
+  --plan-desk-line: rgba(255, 255, 255, 0.18);
+  --plan-monitor: #22345e;
+  --plan-monitor-edge: rgba(255, 255, 255, 0.12);
+  --plan-seat-line: rgba(255, 255, 255, 0.18);
+  --plan-window-bg: rgba(124, 152, 255, 0.12);
+  --plan-window-line: rgba(124, 152, 255, 0.25);
+  --plan-door: rgba(255, 255, 255, 0.08);
+  --plan-hint: rgba(255, 255, 255, 0.28);
+  --room-inset: rgba(255, 255, 255, 0.06);
+  --room-shadow: rgba(0, 0, 0, 0.9);
 }
 
 @keyframes fade-in {
@@ -152,8 +270,8 @@
   }
 
   ::selection {
-    background: #cfdbff;
-    color: #0c1220;
+    background: var(--selection-bg);
+    color: var(--selection-fg);
   }
 
   :focus-visible {
@@ -193,12 +311,12 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(12, 18, 32, 0.16);
+    background: var(--scrollbar-thumb);
     border-radius: 999px;
     border: 3px solid var(--color-paper);
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(12, 18, 32, 0.28);
+    background: var(--scrollbar-thumb-hover);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -238,11 +356,11 @@
   }
 
   .panel {
-    @apply rounded-[28px] border border-line bg-white shadow-card;
+    @apply rounded-[28px] border border-line bg-surface shadow-card;
   }
 
   .glass {
-    background: rgba(244, 241, 234, 0.82);
+    background: var(--glass-bg);
     backdrop-filter: blur(18px);
     -webkit-backdrop-filter: blur(18px);
   }
@@ -252,7 +370,7 @@
   }
 
   .field-input {
-    @apply w-full rounded-2xl border border-line bg-white px-4 py-3.5 text-[15px] text-ink placeholder:text-[#9da5b5] transition duration-200;
+    @apply w-full rounded-2xl border border-line bg-surface px-4 py-3.5 text-[15px] text-ink placeholder:text-muted transition duration-200;
   }
 
   .field-input:hover {
@@ -272,15 +390,15 @@
   }
 
   .btn-primary {
-    @apply inline-flex select-none items-center justify-center gap-2 rounded-2xl bg-ink px-5 py-3 text-sm font-bold text-white shadow-button transition-all duration-200 hover:bg-brand focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-2xl bg-night px-5 py-3 text-sm font-bold text-white shadow-button transition-all duration-200 hover:bg-brand-solid focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
   }
 
   .btn-brand {
-    @apply inline-flex select-none items-center justify-center gap-2 rounded-2xl bg-brand px-5 py-3 text-sm font-bold text-white shadow-[0_14px_34px_-16px_rgba(36,87,245,0.9)] transition-all duration-200 hover:bg-brand-deep focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-2xl bg-brand-solid px-5 py-3 text-sm font-bold text-white shadow-[0_14px_34px_-16px_rgba(36,87,245,0.9)] transition-all duration-200 hover:bg-brand-solid-hover focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
   }
 
   .btn-outline {
-    @apply inline-flex select-none items-center justify-center gap-2 rounded-2xl border border-line bg-white px-5 py-3 text-sm font-bold text-ink transition-all duration-200 hover:border-ink/20 hover:bg-cream focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/20 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+    @apply inline-flex select-none items-center justify-center gap-2 rounded-2xl border border-line bg-surface px-5 py-3 text-sm font-bold text-ink transition-all duration-200 hover:border-ink/20 hover:bg-cream focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/20 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
   }
 
   .btn-ghost {
@@ -293,11 +411,11 @@
 
   .skeleton {
     @apply rounded-2xl;
-    background-color: #e9e5dc;
+    background-color: var(--skeleton-base);
     background-image: linear-gradient(
       90deg,
       rgba(255, 255, 255, 0) 0,
-      rgba(255, 255, 255, 0.55) 50%,
+      var(--skeleton-highlight) 50%,
       rgba(255, 255, 255, 0) 100%
     );
     background-size: 400px 100%;
@@ -307,13 +425,13 @@
 
   .bg-grid {
     background-image:
-      linear-gradient(rgba(12, 18, 32, 0.045) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(12, 18, 32, 0.045) 1px, transparent 1px);
+      linear-gradient(var(--grid-color) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
     background-size: 36px 36px;
   }
 
   .bg-dots {
-    background-image: radial-gradient(rgba(12, 18, 32, 0.13) 1px, transparent 1px);
+    background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
     background-size: 18px 18px;
   }
 
@@ -353,8 +471,8 @@
   color: var(--color-ink);
   background: var(--room-bg);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.75),
-    0 18px 34px -28px rgba(12, 18, 32, 0.5);
+    inset 0 1px 0 var(--room-inset),
+    0 18px 34px -28px var(--room-shadow);
   transition:
     transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.28s ease,
@@ -381,8 +499,8 @@
   transform: translateY(-3px);
   border-color: var(--room);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.8),
-    0 26px 44px -28px rgba(12, 18, 32, 0.5);
+    inset 0 1px 0 var(--room-inset),
+    0 26px 44px -28px var(--room-shadow);
 }
 
 .map-room:hover::after {
@@ -446,11 +564,11 @@
   gap: 0.2rem;
   width: 19%;
   height: 20%;
-  border: 1.5px solid #e4e0d7;
+  border: 1.5px solid var(--color-line);
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.96);
+  background: var(--color-surface);
   color: var(--color-ink);
-  box-shadow: 0 10px 22px -18px rgba(12, 18, 32, 0.5);
+  box-shadow: 0 10px 22px -18px var(--room-shadow);
   transition:
     transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
     border-color 0.2s ease,
@@ -460,7 +578,7 @@
 
 .ws-tile:hover {
   transform: translate(-50%, -54%);
-  border-color: rgba(36, 87, 245, 0.45);
+  border-color: var(--color-brand);
 }
 
 .ws-tile[data-status="warning"] {
@@ -504,7 +622,7 @@
   position: relative;
   overflow: hidden;
   border-radius: 24px;
-  border: 1px solid rgba(12, 18, 32, 0.07);
+  border: 1px solid var(--blueprint-line);
   background:
     radial-gradient(700px 280px at 50% -20%, rgba(36, 87, 245, 0.08), transparent 70%),
     linear-gradient(180deg, #fbfaf7, #f2eee6);
@@ -516,7 +634,7 @@
 #qr-scanner-region {
   overflow: hidden;
   border-radius: 24px;
-  background: #0c1220;
+  background: #05080e;
 }
 
 #qr-scanner-region video {
@@ -538,8 +656,110 @@
 /* ── Native select polish ─────────────────────────────────────────────── */
 .select-field {
   appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23687386' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%238c99ad' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 1rem center;
   padding-right: 2.75rem;
+}
+
+/* ── Theme switch ─────────────────────────────────────────────────────── */
+.theme-choice {
+  color: var(--color-muted);
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.theme-choice:hover {
+  color: var(--color-ink);
+  background: var(--color-paper);
+}
+
+[data-theme="light"] .theme-choice-light,
+[data-theme="dark"] .theme-choice-dark,
+[data-theme="light"] .theme-choice-light:hover,
+[data-theme="dark"] .theme-choice-dark:hover {
+  background: var(--color-ink);
+  color: var(--color-paper);
+  box-shadow: 0 6px 14px -8px rgba(0, 0, 0, 0.5);
+}
+
+/* ── Dark theme: maps and blueprint surfaces ─────────────────────────── */
+[data-theme="dark"] .floorplan-shell {
+  background:
+    radial-gradient(1100px 450px at 50% -15%, rgba(124, 152, 255, 0.1), transparent 65%),
+    linear-gradient(180deg, #0e1727 0%, #0a111e 100%);
+}
+
+[data-theme="dark"] .map-room {
+  box-shadow:
+    inset 0 1px 0 var(--room-inset),
+    0 18px 34px -28px var(--room-shadow);
+}
+
+[data-theme="dark"] .map-room:hover {
+  box-shadow:
+    inset 0 1px 0 var(--room-inset),
+    0 26px 44px -28px var(--room-shadow);
+}
+
+[data-theme="dark"] .map-room[data-color="green"] {
+  --room: #3ddc97;
+  --room-soft: #103327;
+  --room-line: rgba(61, 220, 151, 0.28);
+  --room-glow: rgba(61, 220, 151, 0.12);
+  --room-bg: linear-gradient(145deg, #131e30 0%, #0d221d 100%);
+}
+
+[data-theme="dark"] .map-room[data-color="yellow"] {
+  --room: #ffc857;
+  --room-soft: #3a2c0e;
+  --room-line: rgba(255, 200, 87, 0.28);
+  --room-glow: rgba(255, 200, 87, 0.12);
+  --room-bg: linear-gradient(145deg, #1c1b20 0%, #241d0f 100%);
+}
+
+[data-theme="dark"] .map-room[data-color="red"] {
+  --room: #ff7b72;
+  --room-soft: #3a191c;
+  --room-line: rgba(255, 123, 114, 0.3);
+  --room-glow: rgba(255, 123, 114, 0.12);
+  --room-bg: linear-gradient(145deg, #1e1822 0%, #261618 100%);
+}
+
+[data-theme="dark"] .map-room[data-color="unknown"] {
+  --room: #9aa5b8;
+  --room-soft: #1b2330;
+  --room-line: rgba(154, 165, 184, 0.22);
+  --room-glow: rgba(154, 165, 184, 0.1);
+  --room-bg: linear-gradient(145deg, #111927 0%, #0c1421 100%);
+}
+
+[data-theme="dark"] .ws-tile {
+  box-shadow: 0 10px 22px -18px var(--room-shadow);
+}
+
+[data-theme="dark"] .ws-tile[data-status="warning"] {
+  background: linear-gradient(160deg, #1d1b14 0%, #241c0e 100%);
+  border-color: rgba(255, 200, 87, 0.28);
+}
+
+[data-theme="dark"] .ws-tile[data-status="broken"] {
+  background: linear-gradient(160deg, #211618 0%, #261416 100%);
+  border-color: rgba(255, 123, 114, 0.28);
+}
+
+[data-theme="dark"] .ws-tile[data-selected="true"],
+[data-theme="dark"] .ws-tile[data-selected="true"]:hover {
+  background: linear-gradient(160deg, #14213f 0%, #16264a 100%);
+  border-color: var(--color-brand);
+  box-shadow:
+    0 0 0 3px rgba(124, 152, 255, 0.18),
+    0 18px 30px -20px rgba(0, 0, 0, 0.8);
+}
+
+[data-theme="dark"] .plan-surface {
+  background:
+    radial-gradient(700px 280px at 50% -20%, rgba(124, 152, 255, 0.09), transparent 70%),
+    linear-gradient(180deg, #0d1625, #0a111e);
 }

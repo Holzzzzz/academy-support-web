@@ -7,6 +7,7 @@ import { Logo } from "@/components/brand/Logo";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { Avatar } from "@/components/ui/Avatar";
 import { Icon, type IconName } from "@/components/ui/Icon";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { roleLabel } from "@/lib/domain/user";
 import type { SessionUser } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -60,7 +61,7 @@ export function AppShell({ user, children }: AppShellProps) {
       <header className="glass sticky top-0 z-40 border-b border-ink/[0.06]">
         <div className="container-app flex h-[70px] items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-8">
-            <Logo />
+            <Logo hideSubtitleOnMobile />
             <nav aria-label="Основная навигация" className="hidden items-center gap-1 md:flex">
               {items.map((item) => {
                 const active = item.active(pathname);
@@ -72,7 +73,7 @@ export function AppShell({ user, children }: AppShellProps) {
                     className={cn(
                       "inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[13px] font-bold transition-all duration-200",
                       active
-                        ? "bg-ink text-white shadow-[0_10px_22px_-12px_rgba(12,18,32,0.65)]"
+                        ? "bg-night text-white shadow-[0_10px_22px_-12px_rgba(12,18,32,0.65)]"
                         : "text-muted hover:bg-ink/[0.05] hover:text-ink",
                     )}
                   >
@@ -85,6 +86,7 @@ export function AppShell({ user, children }: AppShellProps) {
           </div>
 
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+            <ThemeToggle />
             <div className="hidden items-center gap-2.5 sm:flex">
               <Avatar
                 initials={user.initials}

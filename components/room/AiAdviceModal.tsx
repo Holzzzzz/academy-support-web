@@ -36,7 +36,7 @@ export function AiAdviceModal({
       className="max-w-[600px]"
     >
       <div>
-        <div className="relative overflow-hidden bg-ink px-5 pb-6 pt-5 text-white sm:px-7 sm:pt-6">
+        <div className="relative overflow-hidden bg-night px-5 pb-6 pt-5 text-white sm:px-7 sm:pt-6">
           <div
             className="pointer-events-none absolute inset-0 opacity-60"
             style={{
@@ -81,7 +81,7 @@ export function AiAdviceModal({
             {analysis.advice_steps.map((step, index) => (
               <li
                 key={`${index}-${step.slice(0, 20)}`}
-                className="flex items-start gap-3 rounded-[18px] border border-line bg-white p-3.5"
+                className="flex items-start gap-3 rounded-[18px] border border-line bg-surface p-3.5"
               >
                 <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft font-mono text-[11px] font-bold text-brand">
                   {index + 1}

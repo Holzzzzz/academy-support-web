@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Logo } from "@/components/brand/Logo";
+import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Icon } from "@/components/ui/Icon";
 
 export const dynamic = "force-static";
@@ -12,6 +13,9 @@ export const metadata: Metadata = {
 export default function OfflinePage() {
   return (
     <main className="relative flex min-h-dvh items-center justify-center overflow-hidden bg-paper px-5 py-10">
+      <div className="absolute right-4 top-4 z-20 sm:right-6 sm:top-6">
+        <ThemeToggle />
+      </div>
       <div className="pointer-events-none absolute -left-40 top-10 size-[460px] rounded-full bg-brand/10 blur-[110px]" />
       <div className="pointer-events-none absolute -right-32 bottom-0 size-[420px] rounded-full bg-amber/10 blur-[110px]" />
 

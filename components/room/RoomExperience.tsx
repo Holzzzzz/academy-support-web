@@ -520,7 +520,7 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
             {room.floor} этаж
           </p>
         </div>
-        <div className="hidden items-center gap-2 rounded-2xl border border-line bg-white px-4 py-3 text-[12px] text-muted shadow-sm sm:flex">
+        <div className="hidden items-center gap-2 rounded-2xl border border-line bg-surface px-4 py-3 text-[12px] text-muted shadow-sm sm:flex">
           <Icon name="info" size={15} />
           {room.open_tickets_count > 0
             ? `Открытых заявок по аудитории: ${room.open_tickets_count}`
@@ -529,8 +529,8 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
       </div>
 
       {qrPickedLabel && (
-        <div className="mt-4 flex animate-fade-up items-center gap-2.5 rounded-2xl border border-brand/15 bg-brand-soft/70 px-3.5 py-3 text-[12px] leading-5 text-brand-deep">
-          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-white text-brand">
+        <div className="mt-4 flex animate-fade-up items-center gap-2.5 rounded-2xl border border-brand/15 bg-brand-soft/70 px-3.5 py-3 text-[12px] leading-5 text-brand-ink">
+          <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-surface text-brand">
             <Icon name="qr" size={15} />
           </span>
           <span className="min-w-0 flex-1">
@@ -611,8 +611,8 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-xl px-2.5 py-2 text-[11px] font-bold transition",
                   roomWide
-                    ? "bg-brand text-white"
-                    : "text-brand hover:bg-brand-soft",
+                    ? "bg-brand-solid text-white"
+                  : "text-brand hover:bg-brand-soft",
                 )}
               >
                 <Icon name={roomWide ? "monitor" : "clipboard"} size={14} />
@@ -671,10 +671,10 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
                 </div>
                 {roomWide ? (
                   <div className="flex items-center gap-2 rounded-2xl border border-brand/15 bg-brand-soft/60 px-3.5 py-3">
-                    <span className="flex size-7 items-center justify-center rounded-lg bg-white text-brand">
+                    <span className="flex size-7 items-center justify-center rounded-lg bg-surface text-brand">
                       <Icon name="monitor" size={15} />
                     </span>
-                    <span className="text-[12px] font-bold text-brand-deep">
+                    <span className="text-[12px] font-bold text-brand-ink">
                       Вся аудитория {room.number}
                     </span>
                     <button
@@ -692,7 +692,7 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
                     {selectedStations.map((station) => (
                       <span
                         key={station.id}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-brand/15 bg-brand-soft/65 py-1.5 pl-2.5 pr-1.5 font-mono text-[11px] font-semibold text-brand-deep"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-brand/15 bg-brand-soft/65 py-1.5 pl-2.5 pr-1.5 font-mono text-[11px] font-semibold text-brand-ink"
                       >
                         {station.label}
                         <button
@@ -700,7 +700,7 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
                           onClick={() => toggleWorkstation(station.id)}
                           disabled={planLocked}
                           aria-label={`Убрать ${station.label}`}
-                          className="flex size-5 items-center justify-center rounded-md text-brand/60 transition hover:bg-white hover:text-brand disabled:opacity-40"
+                          className="flex size-5 items-center justify-center rounded-md text-brand/60 transition hover:bg-surface hover:text-brand disabled:opacity-40"
                         >
                           <Icon name="x" size={12} />
                         </button>
@@ -790,7 +790,7 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
               </div>
 
               {!analysisError && (
-                <div className="mt-5 flex items-start gap-2.5 rounded-2xl bg-brand-soft/55 p-3.5 text-[12px] leading-5 text-brand-deep/80">
+                <div className="mt-5 flex items-start gap-2.5 rounded-2xl bg-brand-soft/55 p-3.5 text-[12px] leading-5 text-brand-ink/80">
                   <Icon name="sparkles" size={16} className="mt-0.5 shrink-0 text-brand" />
                   <p>
                     <span className="font-bold">ИИ-помощник</span> проверит проблему

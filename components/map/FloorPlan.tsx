@@ -33,15 +33,10 @@ function FloorBlueprint() {
           <path
             d="M 40 0 L 0 0 0 40"
             fill="none"
-            stroke="rgba(12,18,32,0.045)"
+            stroke="var(--blueprint-grid)"
             strokeWidth="1"
           />
         </pattern>
-        <linearGradient id="corridor-fill" x1="0" y1="0" x2="1" y2="0">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.55" />
-          <stop offset="50%" stopColor="#ffffff" stopOpacity="0.85" />
-          <stop offset="100%" stopColor="#ffffff" stopOpacity="0.55" />
-        </linearGradient>
       </defs>
       <rect width="1000" height="720" fill="url(#floor-grid)" />
       <rect
@@ -50,13 +45,13 @@ function FloorBlueprint() {
         width="948"
         height="86"
         rx="28"
-        fill="url(#corridor-fill)"
-        stroke="rgba(12,18,32,0.06)"
+        fill="var(--blueprint-corridor)"
+        stroke="var(--blueprint-line)"
       />
       <path
         d="M 70 342 H 930"
         fill="none"
-        stroke="rgba(12,18,32,0.13)"
+        stroke="var(--blueprint-faint)"
         strokeWidth="2"
         strokeDasharray="10 12"
         strokeLinecap="round"
@@ -65,7 +60,7 @@ function FloorBlueprint() {
         x="500"
         y="338"
         textAnchor="middle"
-        fill="rgba(12,18,32,0.25)"
+        fill="var(--blueprint-text)"
         fontSize="11"
         fontFamily="var(--font-manrope)"
         fontWeight="700"
@@ -74,12 +69,19 @@ function FloorBlueprint() {
         КОРИДОР
       </text>
 
-      <g fill="none" stroke="rgba(12,18,32,0.16)" strokeWidth="2">
-        <rect x="472" y="64" width="56" height="198" rx="12" fill="rgba(255,255,255,0.45)" />
+      <g fill="none" stroke="var(--blueprint-line-strong)" strokeWidth="2">
+        <rect
+          x="472"
+          y="64"
+          width="56"
+          height="198"
+          rx="12"
+          fill="var(--blueprint-surface)"
+        />
         {Array.from({ length: 8 }, (_, index) => (
           <path key={index} d={`M 480 ${86 + index * 21} H 520`} strokeLinecap="round" />
         ))}
-        <path d="M 500 76 V 250" stroke="rgba(12,18,32,0.08)" />
+        <path d="M 500 76 V 250" stroke="var(--blueprint-line)" />
       </g>
 
       <g>
@@ -89,14 +91,21 @@ function FloorBlueprint() {
           width="56"
           height="214"
           rx="12"
-          fill="rgba(255,255,255,0.38)"
-          stroke="rgba(12,18,32,0.05)"
+          fill="var(--blueprint-surface)"
+          stroke="var(--blueprint-line)"
         />
-        <rect x="480" y="650" width="40" height="28" rx="8" fill="rgba(36,87,245,0.12)" />
+        <rect
+          x="480"
+          y="650"
+          width="40"
+          height="28"
+          rx="8"
+          fill="var(--blueprint-entry-bg)"
+        />
         <path
           d="m495 669 5-7 5 7"
           fill="none"
-          stroke="rgba(36,87,245,0.65)"
+          stroke="var(--blueprint-entry-line)"
           strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -105,7 +114,7 @@ function FloorBlueprint() {
           x="500"
           y="704"
           textAnchor="middle"
-          fill="rgba(12,18,32,0.28)"
+          fill="var(--blueprint-text)"
           fontSize="10"
           fontFamily="var(--font-manrope)"
           fontWeight="700"
@@ -115,12 +124,12 @@ function FloorBlueprint() {
         </text>
       </g>
 
-      <g fill="rgba(19,154,101,0.5)">
+      <g fill="var(--blueprint-plant)">
         <circle cx="44" cy="682" r="7" />
         <circle cx="54" cy="674" r="5" />
         <circle cx="66" cy="683" r="6" />
       </g>
-      <g fill="rgba(19,154,101,0.35)">
+      <g fill="var(--blueprint-plant-soft)">
         <circle cx="946" cy="44" r="7" />
         <circle cx="936" cy="36" r="5" />
       </g>

@@ -35,7 +35,7 @@ export function TicketSuccessPanel({ result, onNew }: TicketSuccessPanelProps) {
         </p>
 
         <div className="mt-5 grid w-full grid-cols-2 gap-2.5">
-          <div className="rounded-2xl border border-line bg-white p-3.5">
+          <div className="rounded-2xl border border-line bg-surface p-3.5">
             <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted">
               Аудитория
             </p>
@@ -43,7 +43,7 @@ export function TicketSuccessPanel({ result, onNew }: TicketSuccessPanelProps) {
               {ticket.room.number}
             </p>
           </div>
-          <div className="rounded-2xl border border-line bg-white p-3.5">
+          <div className="rounded-2xl border border-line bg-surface p-3.5">
             <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted">
               Статус
             </p>
@@ -52,7 +52,7 @@ export function TicketSuccessPanel({ result, onNew }: TicketSuccessPanelProps) {
               Новая
             </p>
           </div>
-          <div className="col-span-2 rounded-2xl border border-line bg-white p-3.5">
+          <div className="col-span-2 rounded-2xl border border-line bg-surface p-3.5">
             <p className="text-[10px] font-bold uppercase tracking-[0.1em] text-muted">
               Компьютеры
             </p>
@@ -122,7 +122,7 @@ export function SolvedPanel({ onNew }: SolvedPanelProps) {
           Мы не создавали заявку — значит, администратору не придётся
           отвлекаться. Если проблема вернётся, просто опишите её снова.
         </p>
-        <div className="mt-5 flex w-full items-start gap-2.5 rounded-2xl border border-brand/10 bg-brand-soft/60 p-3.5 text-[12px] leading-5 text-brand-deep/80">
+        <div className="mt-5 flex w-full items-start gap-2.5 rounded-2xl border border-brand/10 bg-brand-soft/60 p-3.5 text-[12px] leading-5 text-brand-ink/80">
           <Icon name="info" size={16} className="mt-0.5 shrink-0" />
           Решение по совету ИИ учтено в статистике предотвращённых заявок.
         </div>

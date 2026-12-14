@@ -81,7 +81,7 @@ function Lightbox({ photos, index, onClose, onNavigate }: LightboxProps) {
       role="dialog"
       aria-modal="true"
       aria-label={`Фото ${index + 1} из ${photos.length}`}
-      className="fixed inset-0 z-[200] flex animate-fade-in flex-col bg-ink/95 text-white backdrop-blur-sm"
+      className="fixed inset-0 z-[200] flex animate-fade-in flex-col bg-black/95 text-white backdrop-blur-sm"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onCloseRef.current();
       }}
@@ -201,7 +201,7 @@ export function MediaGallery({ attachments }: { attachments: Attachment[] }) {
                   className="h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
                 />
                 <span className="absolute inset-0 flex items-end justify-end bg-gradient-to-t from-ink/35 via-transparent to-transparent p-2.5 opacity-0 transition group-hover:opacity-100">
-                  <span className="flex size-8 items-center justify-center rounded-full bg-white/95 text-ink shadow">
+                  <span className="flex size-8 items-center justify-center rounded-full bg-surface/95 text-ink shadow">
                     <Icon name="search" size={15} />
                   </span>
                 </span>

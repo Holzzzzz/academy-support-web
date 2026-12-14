@@ -100,7 +100,7 @@ export function FileAttachments({
             )}
           >
             <div className="flex flex-wrap items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-white text-ink-soft shadow-sm">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-surface text-ink-soft shadow-sm">
                 <Icon name="image" size={19} />
               </span>
               <div className="min-w-[140px] flex-1">
@@ -176,7 +176,7 @@ export function FileAttachments({
                     onClick={() => onRemovePhoto(photo.id)}
                     disabled={disabled}
                     aria-label={`Удалить фото ${photo.file.name}`}
-                    className="absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full bg-ink/75 text-white backdrop-blur transition hover:bg-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50"
+                    className="absolute right-1.5 top-1.5 flex size-7 items-center justify-center rounded-full bg-black/70 text-white backdrop-blur transition hover:bg-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50"
                   >
                     <Icon name="x" size={14} />
                   </button>
@@ -191,7 +191,7 @@ export function FileAttachments({
 
         <div>
           {video ? (
-            <div className="relative overflow-hidden rounded-[22px] border border-ink/[0.07] bg-ink">
+            <div className="relative overflow-hidden rounded-[22px] border border-ink/[0.07] bg-night">
               <video
                 src={video.url}
                 controls
@@ -204,7 +204,7 @@ export function FileAttachments({
                 onClick={onRemoveVideo}
                 disabled={disabled}
                 aria-label="Удалить видео"
-                className="absolute right-2.5 top-2.5 flex size-8 items-center justify-center rounded-full bg-ink/80 text-white backdrop-blur transition hover:bg-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50"
+                className="absolute right-2.5 top-2.5 flex size-8 items-center justify-center rounded-full bg-black/75 text-white backdrop-blur transition hover:bg-red focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white disabled:opacity-50"
               >
                 <Icon name="trash" size={15} />
               </button>
@@ -244,7 +244,7 @@ export function FileAttachments({
               )}
             >
               <div className="flex flex-wrap items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-white text-ink-soft shadow-sm">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-surface text-ink-soft shadow-sm">
                   <Icon name="video" size={19} />
                 </span>
                 <div className="min-w-[140px] flex-1">
