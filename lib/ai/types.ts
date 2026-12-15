@@ -5,6 +5,7 @@ export interface AiAnalysisInput {
   workstations: Array<{
     id: number;
     label: string;
+    api_url: string | null;
     specs: WorkstationSpecs;
   }>;
   raw_description: string;

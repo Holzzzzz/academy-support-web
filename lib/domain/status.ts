@@ -6,24 +6,36 @@ import type {
 
 /** С порога в 3 неисправных ПК аудитория становится красной (по ТЗ). */
 export const ROOM_RED_WORKSTATION_THRESHOLD = 3;
+export const ROOM_YELLOW_WORKSTATION_THRESHOLD = 1;
 
 export interface RoomColorInput {
   has_open_tickets: boolean;
   has_critical_open_ticket: boolean;
   affected_workstations: number;
+  yellow_threshold?: number;
+  red_threshold?: number;
+  critical_forces_red?: boolean;
 }
 
 /**
  * Единая бизнес-правила цвета аудитории:
  *   зелёный  — открытых заявок нет;
- *   жёлтый   — есть открытые заявки, но меньше 3 затронутых ПК и нет critical;
- *   красный  — critical-заявка или 3+ ПК с открытыми заявками.
+ *   жёлтый   — есть открытые заявки или проблемные ПК от yellow_threshold;
+ *   красный  — critical-заявка (если включено) или red_threshold+ проблемных ПК.
+ *
+ * Пороги по умолчанию — из ТЗ: 1 проблемный ПК → жёлтый, 3 → красный.
+ * Администратор может менять их глобально и отдельно для аудитории.
  */
 export function deriveRoomColor(input: RoomColorInput): RoomColor {
-  if (!input.has_open_tickets) return "green";
+  const yellowThreshold = Math.max(1, Math.floor(input.yellow_threshold ?? ROOM_YELLOW_WORKSTATION_THRESHOLD));
+  const redThreshold = Math.max(yellowThreshold, Math.floor(input.red_threshold ?? ROOM_RED_WORKSTATION_THRESHOLD));
+  const criticalForcesRed = input.critical_forces_red ?? true;
+  if (!input.has_open_tickets && input.affected_workstations < yellowThreshold) {
+    return "green";
+  }
   if (
-    input.has_critical_open_ticket ||
-    input.affected_workstations >= ROOM_RED_WORKSTATION_THRESHOLD
+    (criticalForcesRed && input.has_critical_open_ticket) ||
+    input.affected_workstations >= redThreshold
   ) {
     return "red";
   }

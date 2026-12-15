@@ -36,26 +36,17 @@ export function AiAdviceModal({
       className="max-w-[600px]"
     >
       <div>
-        <div className="relative overflow-hidden bg-night px-5 pb-6 pt-5 text-white sm:px-7 sm:pt-6">
-          <div
-            className="pointer-events-none absolute inset-0 opacity-60"
-            style={{
-              backgroundImage:
-                "linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px)",
-              backgroundSize: "32px 32px",
-            }}
-          />
-          <div className="pointer-events-none absolute -right-16 -top-24 size-64 rounded-full bg-brand/40 blur-[70px]" />
+        <div className="border-b border-line bg-surface px-5 pb-5 pt-5 sm:px-7 sm:pt-6">
           <div className="relative flex items-center justify-between gap-3">
-            <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.15em] text-white/65">
-              <Icon name="sparkles" size={13} className="text-[#ffc35c]" />
+            <span className="inline-flex items-center gap-2 rounded-md border border-line bg-cream px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+              <Icon name="info" size={13} className="text-brand" />
               Совет ИИ-помощника
             </span>
             <button
               type="button"
               onClick={onClose}
               disabled={busy}
-              className="flex size-9 items-center justify-center rounded-xl text-white/50 transition hover:bg-white/10 hover:text-white disabled:opacity-30"
+              className="flex size-9 items-center justify-center rounded-lg text-muted transition hover:bg-cream hover:text-ink disabled:opacity-30"
               aria-label="Закрыть совет"
             >
               <Icon name="x" size={18} />
@@ -63,13 +54,13 @@ export function AiAdviceModal({
           </div>
           <h2
             id="ai-advice-title"
-            className="relative mt-4 text-[26px] font-extrabold leading-[1.08] tracking-[-0.04em] sm:text-[31px]"
+            className="relative mt-4 font-display text-[26px] font-bold leading-[1.1] tracking-[-0.015em] text-ink sm:text-[31px]"
           >
             {analysis.advice_title}
           </h2>
           <p
             id="ai-advice-description"
-            className="relative mt-2 max-w-[460px] text-[13px] leading-5 text-white/50"
+            className="relative mt-2 max-w-[460px] text-[13px] leading-5 text-muted"
           >
             Похоже, это можно решить прямо сейчас. Попробуйте шаги ниже — обычно
             помогает за минуту.
@@ -81,7 +72,7 @@ export function AiAdviceModal({
             {analysis.advice_steps.map((step, index) => (
               <li
                 key={`${index}-${step.slice(0, 20)}`}
-                className="flex items-start gap-3 rounded-[18px] border border-line bg-surface p-3.5"
+                className="flex items-start gap-3 rounded-lg border border-line bg-surface p-3.5"
               >
                 <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-soft font-mono text-[11px] font-bold text-brand">
                   {index + 1}
@@ -91,7 +82,7 @@ export function AiAdviceModal({
             ))}
           </ol>
 
-          <div className="mt-4 rounded-[18px] bg-cream p-3.5">
+          <div className="mt-4 rounded-lg border border-line bg-cream p-3.5">
             <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.13em] text-muted">
               <Icon name="clipboard" size={13} />
               Если понадобится администратор
@@ -116,7 +107,7 @@ export function AiAdviceModal({
               type="button"
               onClick={onSolved}
               disabled={busy}
-              className="btn-outline h-[52px] border-green/25 bg-green-soft px-3 text-green hover:border-green/40 hover:bg-green-soft"
+              className="btn-outline h-11 border-green/25 bg-green-soft px-3 text-green hover:border-green/40 hover:bg-green-soft"
             >
               <Icon name="checkCircle" size={17} />
               Проблема решена
@@ -125,7 +116,7 @@ export function AiAdviceModal({
               type="button"
               onClick={onSend}
               disabled={busy}
-              className="btn-brand h-[52px] px-3"
+              className="btn-brand h-11 px-3"
             >
               {busy ? (
                 <>

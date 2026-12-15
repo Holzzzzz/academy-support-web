@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { Avatar } from "@/components/ui/Avatar";
 import { Icon } from "@/components/ui/Icon";
 import { Modal } from "@/components/ui/Modal";
@@ -22,7 +24,9 @@ interface TicketDetailsModalProps {
   onClose: () => void;
   admin?: boolean;
   updating?: boolean;
+  deleting?: boolean;
   onStatusChange?: (status: TicketStatus) => void;
+  onDelete?: () => void;
 }
 
 export function TicketDetailsModal({
@@ -31,8 +35,14 @@ export function TicketDetailsModal({
   onClose,
   admin = false,
   updating = false,
+  deleting = false,
   onStatusChange,
+  onDelete,
 }: TicketDetailsModalProps) {
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  useEffect(() => {
+    setConfirmDelete(false);
+  }, [ticket?.id, open]);
   if (!ticket) return null;
   const author = ticket.author;
   const authorName =
@@ -59,7 +69,7 @@ export function TicketDetailsModal({
           </p>
           <h2
             id="ticket-detail-title"
-            className="mt-1 text-[22px] font-extrabold tracking-[-0.035em] text-ink"
+            className="mt-1 font-display text-[24px] font-bold tracking-[-0.01em] text-ink"
           >
             Заявка №{ticket.id}
           </h2>
@@ -87,7 +97,7 @@ export function TicketDetailsModal({
         </div>
 
         {admin && onStatusChange && (
-          <div className="mt-5 rounded-[22px] border border-line bg-surface p-3.5">
+          <div className="mt-5 rounded-lg border border-line bg-surface p-3.5">
             <div className="mb-2.5 flex items-center justify-between gap-3 px-0.5">
               <p className="text-[12px] font-bold text-ink">Статус заявки</p>
               {updating && (
@@ -109,7 +119,7 @@ export function TicketDetailsModal({
                     disabled={active || updating}
                     aria-pressed={active}
                     className={cn(
-                      "flex flex-col items-center justify-center gap-1.5 rounded-2xl border px-2 py-3 text-[11px] font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15 disabled:cursor-default",
+                      "flex flex-col items-center justify-center gap-1.5 rounded-lg border px-2 py-3 text-[11px] font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand/15 disabled:cursor-default",
                       active
                         ? "border-transparent bg-night text-white shadow-button"
                         : "border-ink/[0.07] bg-surface text-muted hover:border-ink/15 hover:bg-cream hover:text-ink",
@@ -128,10 +138,51 @@ export function TicketDetailsModal({
           </div>
         )}
 
+        {admin && onDelete && (
+          <div className="mt-4 rounded-lg border border-line bg-surface p-3.5">
+            {confirmDelete ? (
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-[12px] leading-5 text-ink-soft">
+                  Удалить заявку №{ticket.id} вместе с вложениями? Действие
+                  нельзя отменить.
+                </p>
+                <div className="flex shrink-0 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(false)}
+                    disabled={deleting}
+                    className="btn-outline h-9 px-3 text-[12px]"
+                  >
+                    Отмена
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onDelete}
+                    disabled={deleting}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-red px-3 text-[12px] font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {deleting ? <Spinner size={14} /> : <Icon name="trash" size={14} />}
+                    Удалить
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setConfirmDelete(true)}
+                className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-red transition hover:underline"
+              >
+                <Icon name="trash" size={14} />
+                Удалить заявку
+              </button>
+            )}
+          </div>
+        )}
+
         {ticket.ai_summary && (
-          <div className="mt-4 rounded-[22px] border border-brand/10 bg-brand-soft/60 p-4">
+          <div className="mt-4 rounded-lg border border-brand/10 bg-brand-soft/60 p-4">
             <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.13em] text-brand">
-              <Icon name="sparkles" size={14} />
+              <Icon name="info" size={14} />
               Резюме ИИ для администратора
             </p>
             <p className="mt-2 text-[13px] leading-6 text-ink-soft/80">
@@ -142,7 +193,7 @@ export function TicketDetailsModal({
 
         <section className="mt-4" aria-label="Описание проблемы">
           <h3 className="mb-2 text-[12px] font-bold text-muted">Описание проблемы</h3>
-          <div className="rounded-[22px] border border-line bg-surface p-4">
+          <div className="rounded-lg border border-line bg-surface p-4">
             <p className="whitespace-pre-wrap text-[13px] leading-6 text-ink-soft">
               {ticket.description}
             </p>
@@ -150,7 +201,7 @@ export function TicketDetailsModal({
         </section>
 
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <section className="rounded-[22px] border border-line bg-surface p-4" aria-label="Аудитория">
+          <section className="rounded-lg border border-line bg-surface p-4" aria-label="Аудитория">
             <h3 className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
               Аудитория
             </h3>
@@ -158,20 +209,28 @@ export function TicketDetailsModal({
               {ticket.room.number}
             </p>
             <p className="mt-1.5 text-[11px] text-muted">{ticket.room.floor} этаж</p>
+            <Link
+              href={`/rooms/${ticket.room.id}`}
+              className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-semibold text-brand hover:underline"
+            >
+              Открыть аудиторию
+              <Icon name="arrowRight" size={12} />
+            </Link>
           </section>
-          <section className="rounded-[22px] border border-line bg-surface p-4" aria-label="Компьютеры">
+          <section className="rounded-lg border border-line bg-surface p-4" aria-label="Компьютеры">
             <h3 className="text-[10px] font-bold uppercase tracking-[0.12em] text-muted">
               Компьютеры
             </h3>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {ticket.workstations.length > 0 ? (
                 ticket.workstations.map((station) => (
-                  <span
+                  <Link
                     key={station.id}
-                    className="rounded-lg bg-cream px-2 py-1 font-mono text-[10px] font-semibold text-ink-soft/80"
+                    href={`/rooms/${ticket.room.id}?workstation=${station.id}`}
+                    className="rounded-lg bg-cream px-2 py-1 font-mono text-[10px] font-semibold text-ink-soft/80 transition hover:bg-brand-soft hover:text-brand"
                   >
                     {station.label}
-                  </span>
+                  </Link>
                 ))
               ) : (
                 <span className="text-[12px] text-muted">Вся аудитория</span>
@@ -180,7 +239,7 @@ export function TicketDetailsModal({
           </section>
         </div>
 
-        <section className="mt-4 flex items-center gap-3 rounded-[22px] border border-line bg-surface p-4">
+        <section className="mt-4 flex items-center gap-3 rounded-lg border border-line bg-surface p-4">
           <Avatar
             initials={initialsOf(author.first_name, author.last_name)}
             size="md"
@@ -214,7 +273,7 @@ export function TicketDetailsModal({
           <span>Обновлена: {formatDateTime(ticket.updated_at)}</span>
           {ticket.ai_advice_shown && (
             <span className="inline-flex items-center gap-1 text-brand">
-              <Icon name="sparkles" size={12} />
+              <Icon name="info" size={12} />
               Совет ИИ был показан
             </span>
           )}

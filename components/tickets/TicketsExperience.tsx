@@ -136,7 +136,7 @@ export function TicketsExperience() {
             <Icon name="tickets" size={14} />
             История обращений
           </p>
-          <h1 className="mt-2.5 text-balance text-[34px] font-extrabold leading-[1.02] tracking-[-0.05em] text-ink sm:text-[44px] xl:text-[50px]">
+          <h1 className="mt-2.5 text-balance font-display text-[34px] font-bold leading-[1.05] tracking-[-0.02em] text-ink sm:text-[44px] xl:text-[50px]">
             Мои заявки
           </h1>
           <p className="mt-3 max-w-[620px] text-[14px] leading-6 text-muted">
@@ -149,13 +149,13 @@ export function TicketsExperience() {
             type="button"
             onClick={() => void load(true)}
             disabled={refreshing}
-            className="btn-outline h-[46px] rounded-[16px] px-3.5"
+            className="btn-outline h-11 px-3.5"
             aria-label="Обновить список заявок"
             title="Обновить"
           >
             {refreshing ? <Spinner size={17} /> : <Icon name="refresh" size={17} />}
           </button>
-          <Link href="/map" className="btn-brand h-[46px] rounded-[16px] px-4">
+          <Link href="/map" className="btn-brand h-11 px-4">
             <Icon name="plus" size={17} />
             Новая заявка
           </Link>

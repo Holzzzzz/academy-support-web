@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { PROJECT_NAME } from "@/lib/branding";
 
 interface LogoProps {
   inverted?: boolean;
@@ -16,34 +17,25 @@ export function BrandMark({ className }: { className?: string }) {
       className={cn("size-10 shrink-0", className)}
       aria-hidden="true"
     >
-      <defs>
-        <linearGradient id="brand-mark-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#17233e" />
-          <stop offset="100%" stopColor="#0c1220" />
-        </linearGradient>
-      </defs>
-      <rect width="40" height="40" rx="13" fill="url(#brand-mark-bg)" />
+      <rect width="40" height="40" rx="9" fill="#1f3a5f" />
       <rect
         x="9"
         y="11"
         width="19"
         height="13"
-        rx="3.2"
+        rx="2"
         fill="none"
-        stroke="#f7f4ed"
+        stroke="#f5f4ef"
         strokeWidth="2"
       />
       <path
         d="M15.5 29h7M19 24v5"
         fill="none"
-        stroke="#f7f4ed"
+        stroke="#f5f4ef"
         strokeWidth="2"
         strokeLinecap="round"
       />
-      <path
-        d="m29.4 6.8.95 2.55 2.55.95-2.55.95-.95 2.55-.95-2.55-2.55-.95 2.55-.95.95-2.55Z"
-        fill="#ffbf4b"
-      />
+      <path d="M28 12h5M28 16h3" stroke="#f5f4ef" strokeWidth="1.6" strokeLinecap="round" />
     </svg>
   );
 }
@@ -62,15 +54,15 @@ export function Logo({
         <span className="flex flex-col leading-none">
           <span
             className={cn(
-              "text-[19px] font-extrabold tracking-[-0.045em]",
+              "font-display text-[16px] font-bold leading-none tracking-[-0.01em] sm:text-[18px]",
               inverted ? "text-white" : "text-ink",
             )}
           >
-            кампус
+            {PROJECT_NAME}
           </span>
           <span
             className={cn(
-              "mt-1 text-[9px] font-bold uppercase tracking-[0.16em]",
+              "mt-1 text-[9px] font-semibold uppercase tracking-[0.15em]",
               inverted ? "text-white/45" : "text-muted",
               hideSubtitleOnMobile && "hidden sm:block",
             )}
@@ -83,7 +75,7 @@ export function Logo({
   );
   if (!href) return content;
   return (
-    <Link href={href} aria-label="Кампус — на главную" className="inline-flex">
+    <Link href={href} aria-label={`${PROJECT_NAME} — на главную`} className="inline-flex">
       {content}
     </Link>
   );

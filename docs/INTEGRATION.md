@@ -52,12 +52,30 @@
 - Код должен быть уникальным среди активных `pending`-токенов. Удобно сделать
   частичный уникальный индекс по `code WHERE status = 'pending'`.
 
+### `rooms`
+
+Поля из ТЗ: `id`, `number`, `floor`, `svg_coords`, `status_color`. Для
+управления схемой через админ-панель нужны дополнительные поля:
+
+| Поле | Тип (ориентир) | Зачем |
+| --- | --- | --- |
+| `title` | `text not null` | Название аудитории в карточке и фильтрах |
+| `icon` | `text not null default 'code'` | `code` / `terminal` / `network` / `cpu` |
+| `specs_profile` | `text not null default 'informatics'` | Профиль железа для новых ПК |
+| `yellow_threshold` | `int null` | Индивидуальный порог жёлтого (null — глобальный) |
+| `red_threshold` | `int null` | Индивидуальный порог красного (null — глобальный) |
+
+`number` должен быть уникальным. `config/floorplan.ts` — только сид/дефолт;
+после первого запуска источник истины — БД, координаты и пороги меняются через
+`/api/admin/rooms`.
+
 ### `workstations`
 
 | Поле | Тип (ориентир) | Зачем |
 | --- | --- | --- |
 | `qr_token` | `text unique not null` | Поиск ПК по QR |
 | `specs` | `jsonb not null` | Паспорт железа для AI и отображения |
+| `api_url` | `text null` | Статический адрес API/агента мониторинга; задаёт админ |
 
 Формат `specs`, который ожидает фронтенд и AI-адаптер:
 
@@ -77,8 +95,10 @@
 ```
 
 `pos_x`, `pos_y` — центры карточек ПК в процентах схемы (0–100). `status`
-можно хранить как кэш и пересчитывать в `updateTicketStatus`, либо вычислять
-на чтении; API ожидает актуальное значение.
+хранится в БД: его меняет администратор в `/api/admin/workstations/:id` и
+пересчитывают операции с заявками. Статус `warning`/`broken` — это «проблемный
+ПК» для цвета аудитории. `label` уникален внутри аудитории. `api_url` может
+быть `http(s)://...`, IP или `host:port`; пустое значение — `null`.
 
 ### `tickets`
 
@@ -119,13 +139,30 @@
 Альтернатива без новой таблицы — записывать такие события в отдельную
 аналитическую БД/лог; тогда `recordPrevented` в адаптере просто пишет туда.
 
+### `system_settings` — новая таблица настроек
+
+Одна строка (например, `id = 1`) или таблица ключ-значение:
+
+| Поле | Тип (ориентир) | По умолчанию | Зачем |
+| --- | --- | --- | --- |
+| `yellow_threshold` | `int not null` | `1` | Проблемных ПК для жёлтого цвета |
+| `red_threshold` | `int not null` | `3` | Проблемных ПК для красного цвета |
+| `critical_forces_red` | `boolean not null` | `true` | Critical-заявка сразу делает аудиторию красной |
+| `ai_analysis_enabled` | `boolean not null` | `true` | Включён ли ИИ-разбор перед заявкой |
+| `map_refresh_seconds` | `int not null` | `30` | Период автообновления карты (10–600) |
+
+API отдаёт их объектом `SystemSettings`; страница настроек — `/api/admin/settings`.
+
 ### Рекомендуемые индексы
 
 Не являются частью кода, но API активно использует:
 
 - `users(telegram_id)`, `users(max_id)`, при необходимости partial unique;
 - `auth_tokens(token)` unique, частичный unique по `code` для pending;
-- `workstations(qr_token)` unique, `workstations(room_id)`;
+- `rooms(number)` unique;
+- `workstations(qr_token)` unique, `workstations(room_id)`,
+  `workstations(room_id, label)` unique;
+- `workstations(api_url)` — при необходимости поиска агента;
 - `ticket_workstations(workstation_id)`, `(ticket_id)`;
 - `tickets(status)`, `(room_id, status)`, `(author_id, created_at desc)`;
 - `prevented_tickets(author_id)`, `(room_id)`.
@@ -154,6 +191,7 @@
 1. Вставить `tickets` (`status = new`).
 2. Вставить связи `ticket_workstations`.
 3. Вставить `attachments` с уже сохранёнными URL.
+4. Пересчитать `workstations.status` для ПК из `workstation_ids` этой заявки.
 
 Файлы записываются сервисом до вызова репозитория; при ошибке вставки сервис
 удаляет папку загрузки. Если хотите строгую атомарность файлов и БД, можно
@@ -165,10 +203,14 @@
 В одной транзакции:
 
 1. Обновить `tickets.status`, `updated_at`.
-2. Пересчитать статусы всех ПК комнаты.
+2. Пересчитать статусы ПК, указанных в `ticket_workstations` этой заявки.
+   Остальные ПК не трогаем — так сохраняются ручные статусы администратора.
 3. Обновить `workstations.status`.
-4. Пересчитать и обновить `rooms.status_color`.
+4. Пересчитать `room_status_color` по состоянию ПК и открытым заявкам комнаты.
 5. Вернуть искомый `TicketStatusUpdate` (с полным `ticket`).
+
+Так же пересчитываются ПК при `DELETE /api/tickets/:id`; удаление заявки
+удаляет её `ticket_workstations`, `attachments` и локальные файлы.
 
 Правила:
 
@@ -181,14 +223,20 @@ workstation.status:
   ok      — иначе
 
 rooms.status_color:
-  green   — open-заявок нет
-  red     — есть open-заявка с priority = 'critical'
-            ИЛИ open-заявки затрагивают >= 3 разных ПК
-  yellow  — иначе есть open-заявки
+  green   — open-заявок нет И проблемных ПК меньше yellow_threshold
+  red     — (critical_forces_red И есть open-заявка с priority = 'critical')
+            ИЛИ проблемных ПК >= red_threshold
+  yellow  — иначе
+
+проблемный ПК = workstation.status IN ('warning', 'broken')
+пороги: yellow_threshold (default 1), red_threshold (default 3);
+        у комнаты могут быть свои yellow_threshold/red_threshold;
+        yellow_threshold не может быть больше red_threshold.
 ```
 
-Важно: заявка может ссылаться на несколько ПК; считать нужно уникальные
-`workstation_id` среди открытых заявок комнаты.
+Важно: заявка может ссылаться на несколько ПК; при пересчёте статусов
+используйте уникальные `workstation_id`. `rooms.status_color` можно вычислять на
+чтении или кэшировать; API ожидает актуальное значение.
 
 ### `listTickets`
 
@@ -208,6 +256,9 @@ rooms.status_color:
   `ADMIN_TELEGRAM_IDS` / `ADMIN_MAX_IDS`). После анкеты пользователь может
   выбрать `student`/`teacher`.
 - Админ-панель и `PATCH /api/tickets/:id` доступны только `role = admin`.
+- `/api/admin/*` (комнаты, ПК, пользователи, настройки, статистика) и
+  `DELETE /api/tickets/:id` также проверяют роль на сервере; остальным —
+  `403 FORBIDDEN`. Страница `/admin` перенаправляет не-админа на `/map`.
 - Опциональный `PATCH /api/internal/tickets/:id/status` ищет админа по
   `telegram_id`/`max_id` переданного провайдера.
 - В БД достаточно хранить роли как `student`, `teacher`, `admin`. Если в вашей
@@ -236,6 +287,11 @@ Next.js отправляет на `TELEGRAM_BOT_NOTIFY_URL` и `MAX_BOT_NOTIFY_U
 JSON-контракт из ТЗ (см. [`docs/API.md`](API.md#уведомление-ботов-о-новой-заявке)).
 Запрос идёт после ответа пользователю через `after` из `next/server`, с
 таймаутом 2.5 с; ошибка бота логируется и не отменяет заявку.
+
+Локальная заглушка: если URL не заданы и включён `MOCK_AUTH_ENABLED=true`,
+payload дописывается в `DATA_DIR/mock-notifications.jsonl`. Это позволяет
+проверить формат уведомления без поднятых ботов; при реальных URL файл не
+используется.
 
 Боты должны принимать:
 
@@ -319,6 +375,10 @@ MAX_DEEPLINK_TEMPLATE=https://max.ru/academy_bot?start={token}
 - `/api/rooms` и QR-поиск намеренно публичны. Если требуется закрыть и их,
   добавьте `requireUser` в соответствующие route-обработчики; форматы ответов
   не изменятся.
+- Профиль `/profile` закрыт сессией и не имеет публичного маршрута по ID;
+  мессенджеры привязываются по `messenger_user_id` при входе. Объединение
+  аккаунтов при входе через второй мессенджер не реализовано — для этого нужна
+  отдельная операция связывания в PostgreSQL-репозитории.
 
 ## Быстрая проверка после интеграции
 

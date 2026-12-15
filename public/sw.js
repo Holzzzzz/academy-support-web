@@ -2,7 +2,7 @@
    API, заявки, загруженные медиа и HTML-страницы пользователя не кэшируются. */
 
 const CACHE_PREFIX = "academy-support-static-";
-const CACHE_NAME = `${CACHE_PREFIX}v2`;
+const CACHE_NAME = `${CACHE_PREFIX}v4`;
 const OFFLINE_URL = "/offline";
 const PRECACHE = [
   "/offline",

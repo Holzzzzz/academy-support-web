@@ -8,7 +8,6 @@ import {
   type FormEvent,
 } from "react";
 import Link from "next/link";
-import { FLOOR_BY_ROOM_NUMBER, ROOM_LAYOUTS } from "@/config/floorplan";
 import { AiAdviceModal } from "@/components/room/AiAdviceModal";
 import { FileAttachments } from "@/components/room/FileAttachments";
 import { RoomPlan } from "@/components/room/RoomPlan";
@@ -24,6 +23,7 @@ import type {
   AiAnalysis,
   RoomDetail,
   RoomColor,
+  SystemSettings,
   TicketCreateResult,
 } from "@/lib/types";
 import { cn, plural } from "@/lib/utils";
@@ -62,7 +62,7 @@ function RoomSkeleton() {
       <div className="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1.08fr)_minmax(360px,0.92fr)]">
         <div className="panel p-5">
           <div className="skeleton h-6 w-40" />
-          <div className="skeleton mt-4 aspect-[5/4] w-full rounded-[24px]" />
+          <div className="skeleton mt-4 aspect-[5/4] w-full rounded-lg" />
           <div className="skeleton mt-4 h-14 w-full" />
         </div>
         <div className="panel p-6">
@@ -79,10 +79,10 @@ function RoomSkeleton() {
 }
 
 export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceProps) {
-  const layoutMeta = ROOM_LAYOUTS.find((room) => room.id === roomId);
   const [room, setRoom] = useState<RoomDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [aiEnabled, setAiEnabled] = useState(true);
 
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [roomWide, setRoomWide] = useState(false);
@@ -156,6 +156,12 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
   useEffect(() => {
     void loadRoom();
   }, [loadRoom]);
+
+  useEffect(() => {
+    void apiRequest<SystemSettings>("/api/settings/public", { cache: "no-store" })
+      .then((settings) => setAiEnabled(settings.ai_analysis_enabled))
+      .catch(() => undefined);
+  }, []);
 
   const planLocked =
     phase === "analyzing" ||
@@ -363,7 +369,7 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
       if (description.trim().length < 5) descriptionRef.current?.focus();
       return;
     }
-    if (analysisError) {
+    if (!aiEnabled || analysisError) {
       void submitWithoutAi();
     } else {
       void runAnalysis();
@@ -499,7 +505,7 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
             Рабочее место
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-3">
-            <h1 className="text-[36px] font-extrabold leading-[1.02] tracking-[-0.05em] text-ink sm:text-[46px] xl:text-[52px]">
+            <h1 className="font-display text-[36px] font-bold leading-[1.05] tracking-[-0.02em] text-ink sm:text-[46px] xl:text-[52px]">
               Аудитория {room.number}
             </h1>
             <span
@@ -513,7 +519,7 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
             </span>
           </div>
           <p className="mt-2 text-[13px] text-muted">
-            {layoutMeta?.title ?? FLOOR_BY_ROOM_NUMBER.get(room.number)?.room.title ?? "Учебная аудитория"}
+            {room.title}
             {" · "}
             {room.total_workstations} {stationWord}
             {" · "}
@@ -560,7 +566,7 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
                 <Icon name="grid" size={14} />
                 Схема класса
               </p>
-              <h2 className="mt-1.5 text-[22px] font-extrabold tracking-[-0.035em] text-ink sm:text-[25px]">
+              <h2 className="mt-1.5 font-display text-[24px] font-bold tracking-[-0.01em] text-ink sm:text-[27px]">
                 Выберите компьютеры
               </h2>
               <p className="mt-0.5 text-[12px] text-muted">
@@ -648,10 +654,10 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
           ) : (
             <form onSubmit={validateAndContinue} noValidate>
               <p className="eyebrow">
-                <Icon name="sparkles" size={14} />
+                <Icon name="clipboard" size={14} />
                 Новая заявка
               </p>
-              <h2 className="mt-1.5 text-[25px] font-extrabold tracking-[-0.035em] text-ink sm:text-[28px]">
+              <h2 className="mt-1.5 font-display text-[26px] font-bold tracking-[-0.01em] text-ink sm:text-[30px]">
                 Опишите проблему
               </h2>
               <p className="mt-1.5 text-[13px] leading-5 text-muted">
@@ -791,11 +797,20 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
 
               {!analysisError && (
                 <div className="mt-5 flex items-start gap-2.5 rounded-2xl bg-brand-soft/55 p-3.5 text-[12px] leading-5 text-brand-ink/80">
-                  <Icon name="sparkles" size={16} className="mt-0.5 shrink-0 text-brand" />
+                  <Icon name="info" size={16} className="mt-0.5 shrink-0 text-brand" />
                   <p>
-                    <span className="font-bold">ИИ-помощник</span> проверит проблему
-                    и, возможно, предложит решение за минуту. Если оно не поможет,
-                    заявка сразу уйдёт администратору.
+                    {aiEnabled ? (
+                      <>
+                        <span className="font-bold">ИИ-помощник</span> проверит
+                        проблему и, возможно, предложит решение за минуту. Если
+                        оно не поможет, заявка сразу уйдёт администратору.
+                      </>
+                    ) : (
+                      <>
+                        <span className="font-bold">ИИ-помощник отключён</span>{" "}
+                        администратором. Заявка сразу уйдёт администратору.
+                      </>
+                    )}
                   </p>
                 </div>
               )}
@@ -834,7 +849,7 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
               <button
                 type="submit"
                 disabled={formLocked || !canSubmit}
-                className="btn-brand mt-5 h-[54px] w-full rounded-[18px] text-[14px]"
+                className="btn-brand mt-5 h-12 w-full text-[14px]"
               >
                 {phase === "analyzing" ? (
                   <>
@@ -855,8 +870,8 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
                   </>
                 ) : (
                   <>
-                    <Icon name="sparkles" size={17} />
-                    Продолжить
+                    <Icon name="send" size={16} />
+                    {aiEnabled ? "Продолжить" : "Отправить заявку"}
                     <Icon name="arrowRight" size={17} className="ml-auto opacity-70" />
                   </>
                 )}
@@ -867,7 +882,9 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
                   ? description.trim().length >= 5
                     ? analysisError
                       ? "ИИ недоступен — заявка будет отправлена администратору без анализа."
-                      : "Сначала проверим, можно ли решить проблему без заявки."
+                      : aiEnabled
+                        ? "Сначала проверим, можно ли решить проблему без заявки."
+                        : "ИИ-помощник отключён — заявка уйдёт администратору."
                     : "Опишите проблему, чтобы продолжить."
                   : "Сначала выберите ПК на схеме или отметьте проблему со всей аудиторией."}
               </p>

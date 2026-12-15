@@ -75,6 +75,7 @@ export async function POST(request: NextRequest) {
         .map((station) => ({
           id: station.id,
           label: station.label,
+          api_url: station.api_url,
           specs: station.specs,
         })),
       raw_description: description,

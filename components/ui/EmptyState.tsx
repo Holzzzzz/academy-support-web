@@ -21,10 +21,9 @@ export function EmptyState({
 }: EmptyStateProps) {
   return (
     <div className={cn("panel relative overflow-hidden p-8 text-center sm:p-12", className)}>
-      <div className="pointer-events-none absolute inset-x-0 -top-24 mx-auto size-64 rounded-full bg-brand/10 blur-3xl" />
       <div
         className={cn(
-          "relative mx-auto flex size-16 items-center justify-center rounded-[22px]",
+          "relative mx-auto flex size-14 items-center justify-center rounded-lg",
           tone === "brand" && "bg-brand-soft text-brand",
           tone === "danger" && "bg-red-soft text-red",
           tone === "neutral" && "bg-cream text-ink-soft",
@@ -32,7 +31,7 @@ export function EmptyState({
       >
         <Icon name={icon} size={28} />
       </div>
-      <h2 className="relative mt-5 text-[22px] font-extrabold tracking-[-0.035em] text-ink">
+      <h2 className="relative mt-5 font-display text-[24px] font-bold tracking-[-0.01em] text-ink">
         {title}
       </h2>
       <p className="relative mx-auto mt-2 max-w-[420px] text-[13px] leading-6 text-muted">

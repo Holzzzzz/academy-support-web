@@ -1,16 +1,16 @@
 {
   "id": "/",
-  "name": "Кампус — сервис неисправностей академии",
-  "short_name": "Кампус",
-  "description": "Быстрый способ сообщить о неисправности компьютера в аудитории: карта, выбор ПК, фото, видео и подсказки ИИ.",
+  "name": "System Vizor Top — сервис неисправностей академии",
+  "short_name": "System Vizor Top",
+  "description": "Сервис заявок о неисправностях учебной техники: карта аудиторий, выбор ПК, фото и видео, статусы обращений.",
   "lang": "ru",
   "dir": "ltr",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
-  "background_color": "#f4f1ea",
-  "theme_color": "#f4f1ea",
+  "background_color": "#f5f4ef",
+  "theme_color": "#f5f4ef",
   "categories": ["education", "utilities"],
   "icons": [
     {
@@ -43,6 +43,12 @@
       "name": "Мои заявки",
       "short_name": "Заявки",
       "url": "/tickets",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Профиль",
+      "short_name": "Профиль",
+      "url": "/profile",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     }
   ]

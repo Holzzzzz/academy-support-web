@@ -1,11 +1,9 @@
 "use client";
 
 import type { CSSProperties } from "react";
-import type { FloorLayout } from "@/config/floorplan";
 import { Icon, type IconName } from "@/components/ui/Icon";
 import { roomColorLabel } from "@/lib/domain/status";
 import type { RoomSummary } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 const ROOM_ICONS: Record<string, IconName> = {
   code: "monitor",
@@ -15,7 +13,7 @@ const ROOM_ICONS: Record<string, IconName> = {
 };
 
 interface FloorPlanProps {
-  floor: FloorLayout;
+  aspectRatio: string;
   rooms: RoomSummary[];
   onRoomClick: (roomId: number) => void;
 }
@@ -62,7 +60,7 @@ function FloorBlueprint() {
         textAnchor="middle"
         fill="var(--blueprint-text)"
         fontSize="11"
-        fontFamily="var(--font-manrope)"
+        fontFamily="var(--font-sans)"
         fontWeight="700"
         letterSpacing="4"
       >
@@ -116,7 +114,7 @@ function FloorBlueprint() {
           textAnchor="middle"
           fill="var(--blueprint-text)"
           fontSize="10"
-          fontFamily="var(--font-manrope)"
+          fontFamily="var(--font-sans)"
           fontWeight="700"
           letterSpacing="2.5"
         >
@@ -137,41 +135,32 @@ function FloorBlueprint() {
   );
 }
 
-export function FloorPlan({ floor, rooms, onRoomClick }: FloorPlanProps) {
-  const roomsByNumber = new Map(rooms.map((room) => [room.number, room]));
-
+export function FloorPlan({ aspectRatio, rooms, onRoomClick }: FloorPlanProps) {
   return (
     <div
-      className="floorplan-shell relative w-full overflow-hidden rounded-[24px] border border-ink/[0.06]"
-      style={{ aspectRatio: floor.aspect_ratio }}
+      className="floorplan-shell relative w-full overflow-hidden rounded-lg border border-line"
+      style={{ aspectRatio }}
     >
       <FloorBlueprint />
-      {floor.rooms.map((layout, index) => {
-        const room = roomsByNumber.get(layout.number);
-        const color = room?.status_color ?? "unknown";
-        const statusText = room ? roomColorLabel(room.status_color) : "Нет данных";
-        const aria = room
-          ? `Аудитория ${layout.number}, ${layout.title}. ${statusText}, ${room.total_workstations} ПК.`
-          : `Аудитория ${layout.number}, ${layout.title}. Данные временно недоступны.`;
+      {rooms.map((room, index) => {
+        const statusText = roomColorLabel(room.status_color);
+        const aria = `Аудитория ${room.number}, ${room.title}. ${statusText}, ${room.total_workstations} ПК.`;
         const style = {
-          left: `${layout.svg_coords.x}%`,
-          top: `${layout.svg_coords.y}%`,
-          width: `${layout.svg_coords.w}%`,
-          height: `${layout.svg_coords.h}%`,
+          left: `${room.svg_coords.x}%`,
+          top: `${room.svg_coords.y}%`,
+          width: `${room.svg_coords.w}%`,
+          height: `${room.svg_coords.h}%`,
           animationDelay: `${index * 70}ms`,
         } satisfies CSSProperties;
 
         return (
           <button
-            key={layout.id}
+            key={room.id}
             type="button"
-            className={cn("map-room group text-left", !room && "cursor-default")}
-            data-color={color}
+            className="map-room group text-left"
+            data-color={room.status_color}
             style={style}
-            disabled={!room}
-            onClick={() => {
-              if (room) onRoomClick(room.id);
-            }}
+            onClick={() => onRoomClick(room.id)}
             aria-label={aria}
           >
             <span className="flex w-full items-start justify-between gap-2">
@@ -180,27 +169,27 @@ export function FloorPlan({ floor, rooms, onRoomClick }: FloorPlanProps) {
                 style={{ background: "var(--room-soft)", color: "var(--room)" }}
               >
                 <Icon
-                  name={ROOM_ICONS[layout.icon] ?? "monitor"}
+                  name={ROOM_ICONS[room.icon] ?? "monitor"}
                   size={15}
                   className="sm:hidden"
                 />
                 <Icon
-                  name={ROOM_ICONS[layout.icon] ?? "monitor"}
+                  name={ROOM_ICONS[room.icon] ?? "monitor"}
                   size={18}
                   className="hidden sm:block"
                 />
               </span>
               <span className="flex items-center gap-2">
-                {room && room.affected_workstations_count > 0 && (
+                {room.affected_workstations_count > 0 && (
                   <span
                     className="hidden items-center gap-1 rounded-full px-2 py-1 font-mono text-[9px] font-semibold sm:inline-flex"
                     style={{ background: "var(--room-soft)", color: "var(--room)" }}
                   >
-                    {room.affected_workstations_count} ПК
+                  {room.affected_workstations_count} ПК
                   </span>
                 )}
                 <span
-                  className="mt-1 size-2.5 shrink-0 rounded-full shadow-[0_0_0_4px_rgba(255,255,255,0.55)]"
+                  className="mt-1 size-2.5 shrink-0 rounded-full ring-2 ring-surface"
                   style={{ background: "var(--room)" }}
                 />
               </span>
@@ -208,10 +197,10 @@ export function FloorPlan({ floor, rooms, onRoomClick }: FloorPlanProps) {
 
             <span className="min-w-0">
               <span className="block font-mono text-[19px] font-bold leading-none tracking-[-0.04em] text-ink sm:text-[28px] xl:text-[32px]">
-                {layout.number}
+                {room.number}
               </span>
               <span className="mt-1 hidden truncate text-[11px] font-semibold text-ink/55 sm:block">
-                {layout.title}
+                {room.title}
               </span>
             </span>
 
@@ -223,7 +212,7 @@ export function FloorPlan({ floor, rooms, onRoomClick }: FloorPlanProps) {
                 {statusText}
               </span>
               <span className="hidden items-center gap-1 font-mono text-[9px] text-ink/35 lg:flex">
-                {room?.total_workstations ?? "—"} ПК
+                {room.total_workstations} ПК
               </span>
             </span>
           </button>

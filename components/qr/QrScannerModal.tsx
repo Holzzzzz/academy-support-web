@@ -200,13 +200,13 @@ function ScannerContent({ onClose }: { onClose: () => void }) {
     <div className="p-5 sm:p-6">
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-start gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-brand-solid text-white shadow-[0_12px_28px_-14px_rgba(36,87,245,0.9)]">
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-lg bg-brand-solid text-white shadow-button">
             <Icon name="qr" size={22} />
           </span>
           <div>
             <h2
               id="qr-modal-title"
-              className="text-[23px] font-extrabold leading-tight tracking-[-0.035em] text-ink"
+              className="font-display text-[24px] font-bold leading-tight tracking-[-0.01em] text-ink"
             >
               Сканировать QR
             </h2>
@@ -225,7 +225,7 @@ function ScannerContent({ onClose }: { onClose: () => void }) {
         </button>
       </div>
 
-      <div className="relative mt-5 overflow-hidden rounded-[24px] bg-night">
+      <div className="relative mt-5 overflow-hidden rounded-lg bg-night">
         <div
           id="qr-scanner-region"
           className="aspect-square w-full"
@@ -244,7 +244,7 @@ function ScannerContent({ onClose }: { onClose: () => void }) {
 
         {status === "scanning" && (
           <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-            <div className="relative size-[62%] rounded-[28px] border border-white/75 shadow-[0_0_0_9999px_rgba(12,18,32,0.28)]">
+            <div className="relative size-[62%] rounded-lg border border-white/75 shadow-[0_0_0_9999px_rgba(12,18,32,0.28)]">
               <span className="absolute -left-px -top-px size-7 rounded-tl-[18px] border-l-[3px] border-t-[3px] border-[#ffc35c]" />
               <span className="absolute -right-px -top-px size-7 rounded-tr-[18px] border-r-[3px] border-t-[3px] border-[#ffc35c]" />
               <span className="absolute -bottom-px -left-px size-7 rounded-bl-[18px] border-b-[3px] border-l-[3px] border-[#ffc35c]" />

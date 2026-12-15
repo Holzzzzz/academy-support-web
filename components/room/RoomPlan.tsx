@@ -71,7 +71,7 @@ function PlanBlueprint() {
           textAnchor="middle"
           fill="var(--plan-hint)"
           fontSize="9"
-          fontFamily="var(--font-manrope)"
+          fontFamily="var(--font-sans)"
           fontWeight="700"
           letterSpacing="2"
         >
@@ -147,7 +147,7 @@ export function RoomPlan({
               )}
             />
             {isSelected && (
-              <span className="absolute -right-1.5 -top-1.5 flex size-5 animate-pop items-center justify-center rounded-full bg-brand-solid text-white shadow-[0_6px_12px_-4px_rgba(36,87,245,0.8)]">
+              <span className="absolute -right-1.5 -top-1.5 flex size-5 animate-pop items-center justify-center rounded-full bg-brand-solid text-white shadow-button">
                 <Icon name="check" size={11} strokeWidth={2.8} />
               </span>
             )}

@@ -1,6 +1,9 @@
-import type { SvgCoords } from "@/lib/types";
+import type { RoomIcon, SpecsProfileId, SvgCoords } from "@/lib/types";
 
-export type FloorIcon = "code" | "terminal" | "network" | "cpu";
+export type FloorIcon = RoomIcon;
+export type { SpecsProfileId };
+
+export const ROOM_ICONS: readonly FloorIcon[] = ["code", "terminal", "network", "cpu"];
 
 export interface RoomLayout {
   /** ID должен совпадать с rooms.id в БД / сиде. */
@@ -30,13 +33,13 @@ export interface FloorPlanConfig {
   floors: FloorLayout[];
 }
 
-export type SpecsProfileId = "informatics" | "programming" | "networks" | "robotics";
-
 /**
  * Чтобы подставить реальную схему этажа:
  *   1. Поправьте координаты/количество комнат ниже.
  *   2. При необходимости синхронизируйте config/workstations.ts.
  *   3. Компоненты карты менять не нужно — они читают этот конфиг.
+ *   4. Это только сид/дефолт: после первого запуска комнаты живут в БД
+ *      (в локальном режиме — .data/mock-db.json) и редактируются админом.
  *
  * Координаты — доли в процентах. Комнаты с одинаковым floor
  * автоматически попадают на один этаж.

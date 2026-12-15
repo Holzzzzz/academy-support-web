@@ -14,11 +14,9 @@ export function TicketSuccessPanel({ result, onNew }: TicketSuccessPanelProps) {
   const workstations = ticket.workstations.map((station) => station.label).join(", ");
   return (
     <div className="relative animate-fade-up overflow-hidden">
-      <div className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-green/10 blur-3xl" />
       <div className="relative flex flex-col items-start">
         <span className="relative flex size-16 items-center justify-center">
-          <span className="absolute inline-flex size-12 animate-ping rounded-full bg-green/15" />
-          <span className="relative flex size-14 items-center justify-center rounded-full bg-green-soft text-green">
+          <span className="relative flex size-14 items-center justify-center rounded-full border border-green/25 bg-green-soft text-green">
             <Icon name="check" size={27} strokeWidth={2.4} />
           </span>
         </span>
@@ -26,7 +24,7 @@ export function TicketSuccessPanel({ result, onNew }: TicketSuccessPanelProps) {
           <Icon name="checkCircle" size={14} className="text-green" />
           Заявка создана
         </p>
-        <h2 className="mt-2 text-[28px] font-extrabold leading-[1.04] tracking-[-0.045em] text-ink">
+        <h2 className="mt-2 font-display text-[28px] font-bold leading-[1.08] tracking-[-0.015em] text-ink">
           Заявка №{ticket.id} принята
         </h2>
         <p className="mt-2 text-[13px] leading-6 text-muted">
@@ -65,7 +63,7 @@ export function TicketSuccessPanel({ result, onNew }: TicketSuccessPanelProps) {
         {ticket.ai_summary && (
           <div className="mt-3 w-full rounded-2xl bg-brand-soft/65 p-3.5">
             <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.1em] text-brand">
-              <Icon name="sparkles" size={13} />
+              <Icon name="info" size={13} />
               Резюме ИИ для администратора
             </p>
             <p className="mt-1.5 text-[12px] leading-5 text-ink-soft/75">
@@ -103,19 +101,17 @@ interface SolvedPanelProps {
 export function SolvedPanel({ onNew }: SolvedPanelProps) {
   return (
     <div className="relative animate-fade-up overflow-hidden">
-      <div className="pointer-events-none absolute -right-16 -top-16 size-56 rounded-full bg-brand/10 blur-3xl" />
       <div className="relative flex flex-col items-start">
         <span className="relative flex size-16 items-center justify-center">
-          <span className="absolute inline-flex size-12 animate-ping rounded-full bg-brand/10" />
-          <span className="relative flex size-14 items-center justify-center rounded-full bg-brand-soft text-brand">
-            <Icon name="sparkles" size={26} />
+          <span className="relative flex size-14 items-center justify-center rounded-full border border-brand/20 bg-brand-soft text-brand">
+            <Icon name="checkCircle" size={26} />
           </span>
         </span>
         <p className="eyebrow mt-4">
           <Icon name="bolt" size={14} className="text-brand" />
           Без заявки
         </p>
-        <h2 className="mt-2 text-[28px] font-extrabold leading-[1.04] tracking-[-0.045em] text-ink">
+        <h2 className="mt-2 font-display text-[28px] font-bold leading-[1.08] tracking-[-0.015em] text-ink">
           Отлично, проблема решена
         </h2>
         <p className="mt-2 text-[13px] leading-6 text-muted">

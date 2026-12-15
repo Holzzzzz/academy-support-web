@@ -17,17 +17,15 @@ export default function ErrorPage({
       <div className="absolute right-4 top-4 z-20 sm:right-6 sm:top-6">
         <ThemeToggle />
       </div>
-      <div className="pointer-events-none absolute -left-40 top-10 size-[460px] rounded-full bg-red/10 blur-[110px]" />
-      <div className="pointer-events-none absolute -right-32 bottom-0 size-[420px] rounded-full bg-brand/10 blur-[110px]" />
       <div className="relative w-full max-w-[560px] animate-fade-up">
         <div className="mb-7 flex justify-center">
           <Logo />
         </div>
         <div className="panel overflow-hidden p-7 text-center sm:p-10">
-          <span className="mx-auto flex size-16 items-center justify-center rounded-[22px] bg-red-soft text-red">
+          <span className="mx-auto flex size-16 items-center justify-center rounded-lg bg-red-soft text-red">
             <Icon name="alertTriangle" size={28} />
           </span>
-          <h1 className="mt-5 text-[30px] font-extrabold tracking-[-0.045em] text-ink">
+          <h1 className="mt-5 font-display text-[30px] font-bold tracking-[-0.015em] text-ink">
             Что-то пошло не так
           </h1>
           <p className="mx-auto mt-3 max-w-[380px] text-[13px] leading-6 text-muted">

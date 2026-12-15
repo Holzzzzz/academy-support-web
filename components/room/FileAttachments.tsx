@@ -92,7 +92,7 @@ export function FileAttachments({
             }}
             onDrop={handlePhotoDrop}
             className={cn(
-              "rounded-[22px] border border-dashed p-3.5 transition-all duration-200 sm:p-4",
+              "rounded-lg border border-dashed p-3.5 transition-all duration-200 sm:p-4",
               photoDrag
                 ? "border-brand bg-brand-soft/70"
                 : "border-ink/[0.12] bg-cream/60",
@@ -100,7 +100,7 @@ export function FileAttachments({
             )}
           >
             <div className="flex flex-wrap items-center gap-3">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-surface text-ink-soft shadow-sm">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface text-ink-soft shadow-sm">
                 <Icon name="image" size={19} />
               </span>
               <div className="min-w-[140px] flex-1">
@@ -116,7 +116,7 @@ export function FileAttachments({
                   type="button"
                   onClick={() => photoCameraRef.current?.click()}
                   disabled={disabled || photoLimitReached}
-                  className="btn-outline h-9 min-h-0 rounded-xl px-3 py-1.5 text-[11px]"
+                  className="btn-outline h-9 min-h-0 px-3 py-1.5 text-[11px]"
                 >
                   <Icon name="camera" size={14} />
                   Снять
@@ -125,7 +125,7 @@ export function FileAttachments({
                   type="button"
                   onClick={() => photoLibraryRef.current?.click()}
                   disabled={disabled || photoLimitReached}
-                  className="btn-outline h-9 min-h-0 rounded-xl px-3 py-1.5 text-[11px]"
+                  className="btn-outline h-9 min-h-0 px-3 py-1.5 text-[11px]"
                 >
                   <Icon name="plus" size={14} />
                   Выбрать
@@ -163,7 +163,7 @@ export function FileAttachments({
               {photos.map((photo, index) => (
                 <div
                   key={photo.id}
-                  className="group relative aspect-square overflow-hidden rounded-[16px] border border-ink/[0.06] bg-paper"
+                  className="group relative aspect-square overflow-hidden rounded-lg border border-line bg-paper"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -191,7 +191,7 @@ export function FileAttachments({
 
         <div>
           {video ? (
-            <div className="relative overflow-hidden rounded-[22px] border border-ink/[0.07] bg-night">
+            <div className="relative overflow-hidden rounded-lg border border-line bg-night">
               <video
                 src={video.url}
                 controls
@@ -236,7 +236,7 @@ export function FileAttachments({
               }}
               onDrop={handleVideoDrop}
               className={cn(
-                "rounded-[22px] border border-dashed p-3.5 transition-all duration-200 sm:p-4",
+                "rounded-lg border border-dashed p-3.5 transition-all duration-200 sm:p-4",
                 videoDrag
                   ? "border-brand bg-brand-soft/70"
                   : "border-ink/[0.12] bg-cream/60",
@@ -244,7 +244,7 @@ export function FileAttachments({
               )}
             >
               <div className="flex flex-wrap items-center gap-3">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-surface text-ink-soft shadow-sm">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-surface text-ink-soft shadow-sm">
                   <Icon name="video" size={19} />
                 </span>
                 <div className="min-w-[140px] flex-1">

@@ -81,6 +81,10 @@ export const WORKSTATION_SPEC_PROFILES: Record<SpecsProfileId, WorkstationSpecs>
   },
 };
 
+export const SPECS_PROFILE_IDS: readonly SpecsProfileId[] = Object.keys(
+  WORKSTATION_SPEC_PROFILES,
+) as SpecsProfileId[];
+
 export interface WorkstationSeed {
   id: number;
   room_id: number;
@@ -89,6 +93,8 @@ export interface WorkstationSeed {
   pos_y: number;
   qr_token: string;
   specs_profile: SpecsProfileId;
+  /** Сидовый адрес агента/API; дальше редактируется через админ-панель. */
+  api_url: string | null;
 }
 
 /** Сетка 4 × 3: координаты — центры карточек ПК в процентах (0–100). */
@@ -173,6 +179,8 @@ const ROOM_SPEC_PROFILE: Record<number, SpecsProfileId> = {
   4: "robotics",
 };
 
+const WORKSTATION_API_BASE = "http://192.168.10.";
+
 /**
  * Сид-набор ПК для мок-режима. В реальном проекте ПК приходят из PostgreSQL
  * (workstations + specs), а этот файл нужен только для локального запуска.
@@ -189,6 +197,7 @@ export const WORKSTATION_SEEDS: WorkstationSeed[] = Array.from({ length: 4 }, (_
       pos_y: position.y,
       qr_token: QR_TOKENS[roomId]?.[pcIndex] ?? `${roomId}-${index}`,
       specs_profile: ROOM_SPEC_PROFILE[roomId] ?? "informatics",
+      api_url: `${WORKSTATION_API_BASE}${10 + roomIndex * 12 + index}:9100`,
     };
   });
 }).flat();

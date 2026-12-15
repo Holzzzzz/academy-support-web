@@ -10,6 +10,7 @@ import { apiRequest } from "@/lib/client/api";
 import type { SessionUser, UserRole } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
+import { PROJECT_NAME } from "@/lib/branding";
 
 interface OnboardingFormProps {
   initialUser: SessionUser;
@@ -71,9 +72,6 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
 
   return (
     <main id="main-content" className="relative min-h-dvh overflow-hidden bg-paper">
-      <div className="pointer-events-none absolute -left-40 top-20 size-[460px] rounded-full bg-brand/10 blur-[110px]" />
-      <div className="pointer-events-none absolute -right-32 bottom-0 size-[420px] rounded-full bg-amber/10 blur-[110px]" />
-
       <div className="container-app relative flex min-h-dvh flex-col py-5 sm:py-7">
         <header className="flex items-center justify-between">
           <Logo />
@@ -84,32 +82,17 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
         </header>
 
         <div className="flex flex-1 items-center justify-center py-7 sm:py-10">
-          <div className="grid w-full max-w-[1040px] animate-fade-up overflow-hidden rounded-[34px] border border-line bg-surface shadow-float lg:grid-cols-[0.78fr_1.22fr]">
+          <div className="grid w-full max-w-[1040px] animate-fade-up overflow-hidden rounded-xl border border-line bg-surface shadow-card lg:grid-cols-[0.78fr_1.22fr]">
             <aside className="relative hidden overflow-hidden bg-night p-9 text-white lg:flex lg:flex-col lg:justify-between">
-              <div
-                className="pointer-events-none absolute inset-0 opacity-60"
-                style={{
-                  backgroundImage:
-                    "linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px)",
-                  backgroundSize: "38px 38px",
-                }}
-              />
-              <div className="pointer-events-none absolute -right-28 -top-24 size-[340px] rounded-full bg-brand/35 blur-[90px]" />
-              <div className="pointer-events-none absolute -bottom-24 -left-20 size-[300px] rounded-full bg-[#ffb648]/10 blur-[90px]" />
-
               <div className="relative">
-                <span className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[.06] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-white/60">
-                  <Icon name="sparkles" size={13} className="text-[#ffc35c]" />
+                <span className="inline-flex items-center gap-2 rounded-md border border-white/15 bg-white/[.06] px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/65">
+                  <Icon name="user" size={13} />
                   Шаг 2 из 2
                 </span>
-                <h2 className="mt-6 text-[38px] font-extrabold leading-[1.02] tracking-[-0.05em] xl:text-[44px]">
-                  Ещё пара
-                  <br />
-                  деталей — и
-                  <br />
-                  <span className="text-[#ffc56b]">можно работать.</span>
+                <h2 className="mt-6 font-display text-[36px] font-bold leading-[1.08] tracking-[-0.02em] xl:text-[42px]">
+                  Ещё пара деталей — и можно работать.
                 </h2>
-                <p className="mt-5 max-w-[290px] text-[13px] leading-6 text-white/50">
+                <p className="mt-5 max-w-[290px] text-[13px] leading-6 text-white/55">
                   Профиль нужен, чтобы администратор понимал, кому ответить по
                   заявке, и видел группу или роль отправителя.
                 </p>
@@ -124,7 +107,7 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
                   <div
                     key={item.label}
                     className={cn(
-                      "flex items-center gap-3 rounded-2xl border px-3.5 py-3 text-[12px] font-semibold",
+                      "flex items-center gap-3 rounded-lg border px-3.5 py-3 text-[12px] font-semibold",
                       item.state === "active"
                         ? "border-white/15 bg-white/[0.08] text-white"
                         : "border-transparent text-white/35",
@@ -134,7 +117,7 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
                       className={cn(
                         "flex size-6 items-center justify-center rounded-full text-[10px] font-bold",
                         item.state === "done" && "bg-emerald-400/15 text-emerald-300",
-                        item.state === "active" && "bg-[#ffc35c] text-night",
+                        item.state === "active" && "bg-white text-night",
                         item.state === "next" && "border border-white/10 text-white/35",
                       )}
                     >
@@ -153,12 +136,12 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
 
             <section className="p-6 sm:p-9 lg:p-11">
               <p className="eyebrow lg:hidden">
-                <Icon name="sparkles" size={14} />
+                <Icon name="user" size={14} />
                 Шаг 2 из 2
               </p>
               <div className="mt-3 flex items-start justify-between gap-4">
                 <div>
-                  <h1 className="text-[30px] font-extrabold leading-[1.06] tracking-[-0.045em] text-ink sm:text-[36px]">
+                  <h1 className="font-display text-[30px] font-bold leading-[1.1] tracking-[-0.015em] text-ink sm:text-[36px]">
                     Добро пожаловать, {greetingName}
                   </h1>
                   <p className="mt-2 max-w-[440px] text-[14px] leading-6 text-muted">
@@ -166,7 +149,7 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
                     аудиторий и подача заявок.
                   </p>
                 </div>
-                <span className="hidden size-14 shrink-0 items-center justify-center rounded-2xl bg-brand-soft text-brand sm:flex">
+                <span className="hidden size-12 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand sm:flex">
                   <Icon name="user" size={24} />
                 </span>
               </div>
@@ -265,9 +248,9 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
                             }
                           }}
                           className={cn(
-                            "group relative flex items-center gap-3 rounded-[20px] border p-3.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/20",
+                            "group relative flex items-center gap-3 rounded-lg border p-3.5 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand/20",
                             active
-                              ? "border-brand bg-brand-soft/70 shadow-[0_0_0_3px_rgba(36,87,245,0.08)]"
+                              ? "border-brand bg-brand-soft/70 ring-3 ring-brand/10"
                               : "border-line bg-surface hover:border-ink/15 hover:bg-cream",
                           )}
                         >
@@ -357,7 +340,7 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="btn-brand mt-6 h-13 w-full rounded-[18px] py-3.5 text-[14px]"
+                  className="btn-brand mt-6 h-12 w-full rounded-lg py-3 text-[14px]"
                 >
                   {submitting ? (
                     <>
@@ -380,7 +363,7 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
         </div>
 
         <p className="text-center text-[11px] text-muted/80">
-          Кампус · сервис неисправностей академии
+          {PROJECT_NAME} · сервис неисправностей академии
         </p>
       </div>
     </main>

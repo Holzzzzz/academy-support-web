@@ -202,6 +202,35 @@ async function main() {
   assert.equal(profile.response.status, 200);
   log("PATCH /api/users/me — профиль сохранён");
 
+  const me = await request("/api/users/me", {
+    headers: { Cookie: userSession.cookie },
+  });
+  assert.equal(me.response.status, 200);
+  assert.equal(me.json.data.id, userSession.user.id);
+  assert.equal(me.json.data.role, "student");
+  assert.equal(me.json.data.telegram_id, "demo-user-telegram");
+  assert.equal(me.json.data.max_id, null);
+  log("GET /api/users/me — свой профиль и привязка мессенджеров");
+
+  const forbiddenAdminUsers = await request("/api/admin/users", {
+    headers: { Cookie: userSession.cookie },
+  });
+  expectError(forbiddenAdminUsers, 403, "FORBIDDEN");
+  const forbiddenRoomCreate = await request("/api/admin/rooms", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: userSession.cookie },
+    body: JSON.stringify({
+      number: "FORBIDDEN",
+      title: "Недоступно",
+      floor: 9,
+      icon: "code",
+      specs_profile: "informatics",
+      svg_coords: { x: 3, y: 5, w: 20, h: 20 },
+    }),
+  });
+  expectError(forbiddenRoomCreate, 403, "FORBIDDEN");
+  log("админские эндпоинты недоступны обычному пользователю → 403");
+
   section("AI-заглушка");
   const selfFix = await request("/api/ai/analyze-ticket", {
     method: "POST",
@@ -239,6 +268,155 @@ async function main() {
   const adminSession = await confirmWithMockBot(adminAuth, true);
   assert.equal(adminSession.user.role, "admin");
   log("мок-вход администратора");
+
+  const adminUsers = await request("/api/admin/users", {
+    headers: { Cookie: adminSession.cookie },
+  });
+  assert.equal(adminUsers.response.status, 200);
+  assert.ok(adminUsers.json.data.users.length >= 3);
+  log("GET /api/admin/users — список пользователей");
+
+  const roleUpdate = await request(`/api/admin/users/${userSession.user.id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Cookie: adminSession.cookie },
+    body: JSON.stringify({ role: "teacher" }),
+  });
+  assert.equal(roleUpdate.response.status, 200);
+  assert.equal(roleUpdate.json.data.role, "teacher");
+  await request(`/api/admin/users/${userSession.user.id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Cookie: adminSession.cookie },
+    body: JSON.stringify({ role: "student" }),
+  });
+  log("PATCH /api/admin/users/:id — смена роли");
+
+  const publicSettings = await request("/api/settings/public");
+  assert.equal(publicSettings.response.status, 200);
+  assert.equal(typeof publicSettings.json.data.room_color.yellow_threshold, "number");
+  assert.equal(typeof publicSettings.json.data.room_color.red_threshold, "number");
+  const adminSettings = await request("/api/admin/settings", {
+    headers: { Cookie: adminSession.cookie },
+  });
+  assert.equal(adminSettings.response.status, 200);
+  assert.equal(adminSettings.json.data.system.project_name, "System Vizor Top");
+  const originalSettings = adminSettings.json.data.settings;
+  log("настройки: публичные пороги и системная информация");
+
+  const adminStats = await request("/api/admin/stats?days=14", {
+    headers: { Cookie: adminSession.cookie },
+  });
+  assert.equal(adminStats.response.status, 200);
+  assert.equal(adminStats.json.data.period.length, 14);
+  assert.ok(Array.isArray(adminStats.json.data.by_room));
+  log("GET /api/admin/stats — сводка по корпусу и периодам");
+
+  section("Админ CRUD аудиторий и ПК");
+  const smokeRoomNumber = `SMOKE-${Date.now().toString().slice(-6)}`;
+  const createdRoom = await request("/api/admin/rooms", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Cookie: adminSession.cookie },
+    body: JSON.stringify({
+      number: smokeRoomNumber,
+      title: "Проверочная аудитория",
+      floor: 9,
+      icon: "code",
+      specs_profile: "informatics",
+      svg_coords: { x: 3, y: 5, w: 20, h: 20 },
+      yellow_threshold: null,
+      red_threshold: null,
+    }),
+  });
+  assert.equal(createdRoom.response.status, 201, createdRoom.text);
+  const smokeRoomId = createdRoom.json.data.id;
+  assert.equal(createdRoom.json.data.title, "Проверочная аудитория");
+  log("POST /api/admin/rooms — новая аудитория");
+
+  const smokeStations = [];
+  for (let index = 1; index <= 3; index += 1) {
+    const createdStation = await request("/api/admin/workstations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Cookie: adminSession.cookie },
+      body: JSON.stringify({
+        room_id: smokeRoomId,
+        label: `PC-0${index}`,
+        pos_x: 20 * index,
+        pos_y: 40,
+        status: "ok",
+        api_url: `192.168.99.${10 + index}:9100`,
+      }),
+    });
+    assert.equal(createdStation.response.status, 201, createdStation.text);
+    assert.equal(createdStation.json.data.api_url, `192.168.99.${10 + index}:9100`);
+    smokeStations.push(createdStation.json.data);
+    const patched = await request(`/api/admin/workstations/${createdStation.json.data.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", Cookie: adminSession.cookie },
+      body: JSON.stringify({
+        status: "broken",
+        api_url: `http://192.168.99.${10 + index}:9100`,
+      }),
+    });
+    assert.equal(patched.response.status, 200, patched.text);
+    assert.equal(patched.json.data.status, "broken");
+    assert.equal(patched.json.data.api_url, `http://192.168.99.${10 + index}:9100`);
+  }
+  await request("/api/admin/settings", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Cookie: adminSession.cookie },
+    body: JSON.stringify({
+      room_color: {
+        yellow_threshold: 1,
+        red_threshold: 3,
+        critical_forces_red: true,
+      },
+    }),
+  });
+  const smokeRoom = await request(`/api/rooms/${smokeRoomId}`);
+  assert.equal(smokeRoom.response.status, 200);
+  assert.equal(smokeRoom.json.data.workstations.length, 3);
+  assert.equal(smokeRoom.json.data.status_color, "red");
+  log("POST/PATCH /api/admin/workstations — api_url, статусы и красный цвет аудитории");
+
+  const thresholdUpdate = await request("/api/admin/settings", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Cookie: adminSession.cookie },
+    body: JSON.stringify({
+      room_color: {
+        yellow_threshold: 1,
+        red_threshold: 5,
+        critical_forces_red: true,
+      },
+    }),
+  });
+  assert.equal(thresholdUpdate.response.status, 200);
+  const roomWithThreshold = await request(`/api/rooms/${smokeRoomId}`);
+  assert.equal(roomWithThreshold.json.data.status_color, "yellow");
+  await request("/api/admin/settings", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", Cookie: adminSession.cookie },
+    body: JSON.stringify({
+      room_color: originalSettings.room_color,
+      ai_analysis_enabled: originalSettings.ai_analysis_enabled,
+      map_refresh_seconds: originalSettings.map_refresh_seconds,
+    }),
+  });
+  log("PATCH /api/admin/settings — пороги цветов влияют на карту");
+
+  const removedStation = await request(`/api/admin/workstations/${smokeStations[0].id}`, {
+    method: "DELETE",
+    headers: { Cookie: adminSession.cookie },
+  });
+  assert.equal(removedStation.response.status, 200);
+
+  const deleteRoomWithStations = await request(`/api/admin/rooms/${smokeRoomId}`, {
+    method: "DELETE",
+    headers: { Cookie: adminSession.cookie },
+  });
+  assert.equal(deleteRoomWithStations.response.status, 200);
+  assert.equal(deleteRoomWithStations.json.data.id, smokeRoomId);
+  const removedRoom = await request(`/api/rooms/${smokeRoomId}`);
+  expectError(removedRoom, 404, "ROOM_NOT_FOUND");
+  log("DELETE /api/admin/rooms и /api/admin/workstations — очистка");
 
   // Приводим аудиторию 1 в исходное зелёное состояние, чтобы проверить
   // пересчёт цвета детерминированно (только локальная мок-БД!).
@@ -315,6 +493,13 @@ async function main() {
   expectError(nonAdminPatch, 403, "FORBIDDEN");
   log("PATCH /api/tickets/:id студентом → 403");
 
+  const nonAdminDelete = await request(`/api/tickets/${ticketA.json.data.ticket.id}`, {
+    method: "DELETE",
+    headers: { Cookie: userSession.cookie },
+  });
+  expectError(nonAdminDelete, 403, "FORBIDDEN");
+  log("DELETE /api/tickets/:id студентом → 403");
+
   const myTickets = await request("/api/tickets?scope=mine", {
     headers: { Cookie: userSession.cookie },
   });
@@ -347,6 +532,18 @@ async function main() {
   assert.equal(resolveA.json.data.room_status_color, "green");
   assert.equal(resolveA.json.data.ticket.status, "resolved");
   log("PATCH → resolved: аудитория снова green");
+
+  const removedTicket = await request(`/api/tickets/${ticketA.json.data.ticket.id}`, {
+    method: "DELETE",
+    headers: { Cookie: adminSession.cookie },
+  });
+  assert.equal(removedTicket.response.status, 200, removedTicket.text);
+  assert.equal(removedTicket.json.data.ticket_id, ticketA.json.data.ticket.id);
+  const deletedTicket = await request(`/api/tickets/${ticketA.json.data.ticket.id}`, {
+    headers: { Cookie: adminSession.cookie },
+  });
+  expectError(deletedTicket, 404, "TICKET_NOT_FOUND");
+  log("DELETE /api/tickets/:id — удаление заявки и её вложений");
 
   const missing = await request("/api/workstations/by-qr/does-not-exist");
   expectError(missing, 404, "QR_NOT_FOUND");

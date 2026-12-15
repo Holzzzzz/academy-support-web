@@ -1,15 +1,23 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Manrope } from "next/font/google";
+import { Inter, JetBrains_Mono, PT_Serif } from "next/font/google";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { ToastProvider } from "@/components/ui/Toast";
 import { ServiceWorkerRegistration } from "@/components/pwa/ServiceWorkerRegistration";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
+import { PROJECT_NAME } from "@/lib/branding";
 import { THEME_COLORS, THEME_STORAGE_KEY } from "@/lib/theme";
 
-const manrope = Manrope({
+const inter = Inter({
   subsets: ["cyrillic", "latin"],
-  variable: "--font-manrope",
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const ptSerif = PT_Serif({
+  subsets: ["cyrillic", "latin"],
+  weight: ["400", "700"],
+  variable: "--font-pt-serif",
   display: "swap",
 });
 
@@ -21,17 +29,17 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Кампус — сервис неисправностей академии",
-    template: "%s · Кампус",
+    default: `${PROJECT_NAME} — сервис неисправностей академии`,
+    template: `%s · ${PROJECT_NAME}`,
   },
   description:
-    "Сообщайте о неисправностях компьютеров и оборудования академии за пару минут: карта аудиторий, выбор ПК, фото и видео, помощь ИИ-помощника.",
-  applicationName: "Кампус",
+    `${PROJECT_NAME} — сервис заявок о неисправностях учебной техники: карта аудиторий, выбор ПК, фото и видео, статусы обращений.`,
+  applicationName: PROJECT_NAME,
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Кампус",
+    title: PROJECT_NAME,
   },
   formatDetection: { telephone: false, email: false, address: false },
   icons: {
@@ -60,7 +68,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="ru"
       data-theme="light"
       suppressHydrationWarning
-      className={`${manrope.variable} ${jetbrainsMono.variable}`}
+      className={`${inter.variable} ${ptSerif.variable} ${jetbrainsMono.variable}`}
     >
       <head>
         <meta name="theme-color" content={THEME_COLORS.light} />
@@ -69,7 +77,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <a
           href="#main-content"
-          className="sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[500] focus:rounded-2xl focus:bg-brand-solid focus:px-4 focus:py-3 focus:text-sm focus:font-bold focus:text-white focus:no-underline"
+          className="sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[500] focus:rounded-lg focus:bg-brand-solid focus:px-4 focus:py-3 focus:text-sm focus:font-semibold focus:text-white focus:no-underline"
         >
           Перейти к содержимому
         </a>

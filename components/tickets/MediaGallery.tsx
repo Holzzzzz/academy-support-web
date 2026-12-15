@@ -188,7 +188,7 @@ export function MediaGallery({ attachments }: { attachments: Attachment[] }) {
                 type="button"
                 onClick={() => setLightboxIndex(index)}
                 className={cn(
-                  "group relative overflow-hidden rounded-[18px] border border-ink/[0.06] bg-paper text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/25",
+                  "group relative overflow-hidden rounded-lg border border-line bg-paper text-left focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand/20",
                   photos.length === 1 ? "aspect-[16/10]" : "aspect-[4/3]",
                 )}
                 aria-label={`Открыть фото ${index + 1} на весь экран`}
@@ -216,7 +216,7 @@ export function MediaGallery({ attachments }: { attachments: Attachment[] }) {
             controls
             playsInline
             preload="metadata"
-            className="aspect-video w-full rounded-[18px] border border-ink/[0.06] bg-black object-contain"
+            className="aspect-video w-full rounded-lg border border-line bg-black object-contain"
           >
             Ваш браузер не поддерживает воспроизведение видео.
           </video>

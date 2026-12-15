@@ -16,13 +16,13 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 <!-- END:nextjs-agent-upgrade -->
 
-## Проект «Кампус» — контекст для следующего AI-агента
+## Проект «System Vizor Top» — контекст для следующего AI-агента
 
 Этот раздел описывает проект, а не сгенерированные правила Next.js выше.
 
 ### Назначение и границы
 
-- «Кампус» — веб-сервис мониторинга неисправностей академии. Это **часть №2 ТЗ**:
+- «System Vizor Top» — веб-сервис мониторинга неисправностей академии. Это **часть №2 ТЗ**:
   Next.js App Router, интерфейс и REST API.
 - Вне зоны ответственности: SQL-миграции/сид PostgreSQL, Telegram- и Max-боты,
   сервер Qwen, Docker/Nginx/деплой. Для них в проекте есть контракты, моки и
@@ -37,13 +37,29 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 - Данные идут через интерфейс `Repository` (`lib/server/db/repository.ts`).
   Сейчас подключена файловая мок-реализация с демо-данными (4 аудитории,
-  48 ПК, стартовые заявки). Замена на PostgreSQL — новая реализация интерфейса.
+  48 ПК, стартовые заявки). В мок-БД теперь хранятся и комнаты, и ПК, и
+  `SystemSettings`; `config/floorplan.ts` и `config/workstations.ts` — только
+  сид. Замена на PostgreSQL — новая реализация интерфейса.
 - Контракты API — в `docs/API.md`, интеграция с PostgreSQL/ботами/Qwen — в
   `docs/INTEGRATION.md`.
 - Вход: mock-бот для локальной разработки, `auth_token` на 5 минут, 6-значный
   код, polling, JWT в HttpOnly-cookie. `MOCK_AUTH_ENABLED=true` только локально.
 - ИИ: `lib/ai/index.ts` — единая точка вызова, `lib/ai/mock.ts` — заглушка с
   контрактом `self_fix` / `create_ticket`, таймаутом и fallback.
+- Профили: `/profile` (`app/(app)/profile/page.tsx`,
+  `components/profile/ProfileExperience.tsx`) показывает ФИО, роль, группу,
+  привязанные Telegram/Max, статистику и историю только своих заявок. Для
+  администратора внизу встроена панель управления заявками. Публичного профиля
+  по ID нет; страница требует сессию и помечена `force-dynamic`.
+- Уведомления без URL ботов при `MOCK_AUTH_ENABLED=true` пишутся в
+  `.data/mock-notifications.jsonl` (`lib/server/notifications.ts`).
+- Расширенная админ-панель: `/admin` (`components/admin/AdminPanel.tsx`) с
+  разделами «Заявки», «Аудитории», «Компьютеры», «Пользователи», «Настройки»,
+  «Статистика». CRUD-API — `app/api/admin/**`, проверка `requireAdmin` на
+  каждом маршруте. `PATCH /api/admin/settings` меняет пороги цветов,
+  `ai_analysis_enabled` и `map_refresh_seconds`. У ПК есть `api_url`.
+- Удаление заявки — `DELETE /api/tickets/:id` (только админ), с очисткой
+  вложений. `TicketDetailsModal` показывает быстрые ссылки в аудиторию/ПК.
 - Карта и схема класса — SVG и конфиги `config/floorplan.ts`,
   `config/workstations.ts`.
 
@@ -57,6 +73,10 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
   состояние, системную тему и другие вкладки.
 - Переключатель — `components/theme/ThemeToggle.tsx`; он есть на входе,
   onboarding, в `AppShell` и на служебных экранах.
+- Визуальный стиль — строгий академический: PT Serif в заголовках (переменная
+  `--font-pt-serif` / утилита `font-display`), Inter в тексте, сине-серая
+  палитра `brand` (#1f3a5f), тонкие рамки, радиусы 8–12px. Не возвращайте
+  неоновые градиенты, большие blur-круги и «стеклянные» карточки.
 - Семантические токены и тёмные переопределения — в `app/globals.css`.
   Для новых элементов используйте `bg-surface`, `bg-paper`, `bg-cream`,
   `text-ink`, `text-muted`, `border-line`, `bg-night` (тёмные акцентные панели),
@@ -99,8 +119,13 @@ npm run lan:info
 - `docs/INTEGRATION.md` — PostgreSQL, боты, Qwen.
 - `docs/LAN.md` — доступ с ПК колледжа, HTTPS/Nginx и почему автоматический
   мониторинг всех ПК — отдельный модуль.
+- `STATUS.docx` — статус проекта простыми словами: что готово, что не сделано
+  и отдельный список всех заглушек с местами замены.
 - Тема, LAN-скрипты и документация уже реализованы; PWA, QR, ИИ-fallback и
-  админка работают. Статус ПК в интерфейсе формируется по заявкам.
+  админка работают. Профили пользователя и администратора реализованы.
+  Статус ПК формируется по заявкам и ручным статусам администратора; поле
+  `api_url` готово для будущего агента мониторинга, само подключение к ПК по
+  сети в часть №2 не входит.
 - При изменении offline-страницы или её статики поднимайте версию
   `CACHE_NAME` в `public/sw.js`, иначе у установленных PWA останется старый
   offline-кэш.

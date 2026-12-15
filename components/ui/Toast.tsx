@@ -90,7 +90,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               key={item.id}
               role={item.tone === "error" ? "alert" : "status"}
               className={cn(
-                "pointer-events-auto flex w-full max-w-[380px] animate-fade-up items-start gap-3 rounded-2xl border bg-surface/95 p-3.5 pr-2.5 shadow-float backdrop-blur-xl",
+                "pointer-events-auto flex w-full max-w-[380px] animate-fade-up items-start gap-3 rounded-lg border bg-surface/95 p-3.5 pr-2.5 shadow-float backdrop-blur-xl",
                 style.wrap,
               )}
             >

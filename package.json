@@ -2,7 +2,7 @@
   "name": "academy-support-web",
   "version": "1.0.0",
   "private": true,
-  "description": "Веб-сервис мониторинга неисправностей академии — Frontend + API (часть №2 ТЗ)",
+  "description": "System Vizor Top — веб-сервис мониторинга неисправностей академии (Frontend + API, часть №2 ТЗ)",
   "scripts": {
     "dev": "next dev",
     "dev:lan": "next dev -H 0.0.0.0",

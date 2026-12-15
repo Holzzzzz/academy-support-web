@@ -27,8 +27,9 @@
 - Внутренние запросы ботов защищены заголовком
   `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
 - Без сессии доступны `auth/init`, `auth/status`, health, чтение карты/комнат,
-  поиск по QR и загруженные файлы. Создание заявок, AI-анализ, история, профиль
-  и админ-операции требуют сессию.
+  `GET /api/settings/public`, поиск по QR и загруженные файлы. Создание заявок,
+  AI-анализ, история, профиль и все `/api/admin/*` требуют сессию; для
+  админ-операций дополнительно нужна роль `admin`.
 
 ## Авторизация
 
@@ -172,7 +173,33 @@ Polling из браузера. В качестве `token` использует�
 ### `GET /api/users/me`
 
 Требует сессию. Возвращает объект пользователя (аналогично `user` из
-`/api/auth/status`).
+`/api/auth/status`), включая привязанные мессенджеры:
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": 42,
+    "first_name": "Иван",
+    "last_name": "Петров",
+    "role": "student",
+    "group_name": "ИС-21",
+    "username": "ivan_petrov",
+    "telegram_id": "123456789",
+    "max_id": null,
+    "display_name": "Иван Петров",
+    "initials": "ИП",
+    "is_profile_complete": true,
+    "created_at": "2026-11-29T10:15:30.000Z"
+  }
+}
+```
+
+Эндпоинт всегда возвращает только пользователя из текущей сессии; запроса
+профиля по чужому ID нет. Эти же поля используются на серверной странице
+`/profile` (ФИО, роль, группа, мессенджеры, история своих заявок). Для
+администратора на этой странице дополнительно встроена панель управления
+заявками — она работает через те же `/api/tickets` и `PATCH /api/tickets/:id`.
 
 ### `PATCH /api/users/me`
 
@@ -207,8 +234,13 @@ Polling из браузера. В качестве `token` использует�
       {
         "id": 1,
         "number": "201",
+        "title": "Информатика",
         "floor": 2,
+        "icon": "code",
+        "specs_profile": "informatics",
         "svg_coords": { "x": 3, "y": 5, "w": 43, "h": 35 },
+        "yellow_threshold": null,
+        "red_threshold": null,
         "status_color": "green",
         "open_tickets_count": 0,
         "affected_workstations_count": 0,
@@ -226,11 +258,17 @@ Polling из браузера. В качестве `token` использует�
 }
 ```
 
-Правило цвета:
+Правило цвета по умолчанию:
 
-- `green` — открытых заявок нет;
-- `yellow` — есть открытые заявки, но затронуто меньше 3 ПК и нет `critical`;
-- `red` — открытая `critical`-заявка или 3+ ПК с открытыми заявками.
+- `green` — нет открытых заявок и проблемных ПК;
+- `yellow` — есть открытые заявки или проблемные ПК (по умолчанию от 1);
+- `red` — открытая `critical`-заявка (если правило включено) или проблемных ПК
+  не меньше `red_threshold` (по умолчанию 3).
+
+Проблемный ПК — `status` `warning` или `broken`. Пороги задаются глобально в
+настройках (`GET /api/settings/public` / `PATCH /api/admin/settings`) и могут
+быть переопределены в конкретной аудитории (`yellow_threshold`,
+`red_threshold`; `null` — использовать глобальные).
 
 ### `GET /api/rooms/:id`
 
@@ -242,8 +280,13 @@ Polling из браузера. В качестве `token` использует�
   "data": {
     "id": 3,
     "number": "203",
+    "title": "Сети и системы",
     "floor": 2,
+    "icon": "network",
+    "specs_profile": "networks",
     "svg_coords": { "x": 3, "y": 56, "w": 43, "h": 38 },
+    "yellow_threshold": null,
+    "red_threshold": null,
     "status_color": "red",
     "open_tickets_count": 1,
     "affected_workstations_count": 3,
@@ -257,6 +300,7 @@ Polling из браузера. В качестве `token` использует�
         "pos_y": 35,
         "status": "broken",
         "qr_token": "fdc51e8d5da19eb4",
+        "api_url": "http://192.168.10.35:9100",
         "specs": {
           "os": "Windows 10 Pro 22H2",
           "cpu": "AMD Ryzen 5 5600",
@@ -297,6 +341,29 @@ QR-код на мониторе может содержать:
 - сам `qr_token` (16 hex-символов);
 - URL с `?qr=<token>` или `?qr_token=<token>`;
 - URL вида `/qr/<token>` или `/workstations/by-qr/<token>`.
+
+### `GET /api/settings/public`
+
+Публичные параметры карты и форм:
+
+```json
+{
+  "success": true,
+  "data": {
+    "room_color": {
+      "yellow_threshold": 1,
+      "red_threshold": 3,
+      "critical_forces_red": true
+    },
+    "ai_analysis_enabled": true,
+    "map_refresh_seconds": 30
+  }
+}
+```
+
+Если `ai_analysis_enabled = false`, форма заявки пропускает
+`POST /api/ai/analyze-ticket` и сразу отправляет обращение администратору.
+`map_refresh_seconds` задаёт период автообновления карты.
 
 ## ИИ-помощник
 
@@ -384,7 +451,14 @@ QR-код на мониторе может содержать:
         },
         "room": { "id": 1, "number": "201", "floor": 2 },
         "workstations": [
-          { "id": 4, "label": "PC-04", "pos_x": 85, "pos_y": 35, "status": "broken" }
+          {
+            "id": 4,
+            "label": "PC-04",
+            "pos_x": 85,
+            "pos_y": 35,
+            "status": "broken",
+            "api_url": "http://192.168.10.14:9100"
+          }
         ],
         "attachments": [
           {
@@ -509,12 +583,33 @@ curl -X POST http://localhost:3000/api/tickets \
 }
 ```
 
-В одной операции пересчитываются `workstations.status` и
+В одной операции пересчитываются `workstations.status` затронутых заявкой ПК и
 `rooms.status_color`:
 
 - ПК: любая открытая `critical`-заявка → `broken`; любая открытая →
   `warning`; иначе `ok`.
 - Аудитория: см. правило цветов выше.
+
+### `DELETE /api/tickets/:id`
+
+Только администратор. Удаляет заявку, её связи с ПК, записи вложений и
+локальные файлы загрузок. После удаления пересчитываются статусы затронутых ПК
+и цвет аудитории.
+
+```json
+{
+  "success": true,
+  "data": {
+    "ticket_id": 5,
+    "room_id": 1,
+    "room_status_color": "green",
+    "deleted_attachments": ["/uploads/tickets/..."]
+  }
+}
+```
+
+Ошибки: `401 UNAUTHORIZED`, `403 FORBIDDEN` для не-админа,
+`404 TICKET_NOT_FOUND`.
 
 ### `POST /api/tickets/prevented`
 
@@ -563,6 +658,87 @@ curl -X POST http://localhost:3000/api/tickets \
 
 Ошибки: `401 INVALID_API_KEY`, `403 NOT_AN_ADMIN`, `404 TICKET_NOT_FOUND`.
 
+## Администрирование
+
+Все эндпоинты ниже требуют cookie-сессию с ролью `admin`. Без сессии —
+`401 UNAUTHORIZED`, для студента/преподавателя — `403 FORBIDDEN`.
+
+### Аудитории
+
+`POST /api/admin/rooms` — создать аудиторию:
+
+```json
+{
+  "number": "205",
+  "title": "Лаборатория",
+  "floor": 2,
+  "icon": "code",
+  "specs_profile": "informatics",
+  "svg_coords": { "x": 3, "y": 5, "w": 43, "h": 35 },
+  "yellow_threshold": null,
+  "red_threshold": null
+}
+```
+
+`PATCH /api/admin/rooms/:id` — частичное редактирование (можно передать любое
+подмножество полей). `DELETE /api/admin/rooms/:id` — удаление. Аудиторию с
+заявками/статистикой удалить нельзя (`409 CONFLICT`); ПК без истории удаляются
+вместе с ней. Номер аудитории уникален.
+
+### Компьютеры
+
+`POST /api/admin/workstations`:
+
+```json
+{
+  "room_id": 1,
+  "label": "PC-13",
+  "pos_x": 15,
+  "pos_y": 35,
+  "status": "ok",
+  "api_url": "http://192.168.10.15:9100"
+}
+```
+
+`PATCH /api/admin/workstations/:id` — частичное редактирование `label`,
+`pos_x`, `pos_y`, `status`, `api_url`. `DELETE /api/admin/workstations/:id` —
+удаление. ПК с заявками/статистикой удалить нельзя (`409 CONFLICT`).
+`api_url` принимает `http(s)://...`, IP или `host:port`; `null`/пусто — сброс.
+Статус `warning`/`broken` сразу влияет на цвет аудитории.
+
+### Пользователи
+
+- `GET /api/admin/users` — `{ users: User[] }`.
+- `PATCH /api/admin/users/:id` — `{ "role": "student" | "teacher" | "admin" }`.
+  Нельзя снять роль у последнего администратора (`409 CONFLICT`).
+
+### Настройки
+
+- `GET /api/admin/settings` — `{ settings, system }`, где `system` содержит
+  название проекта, тип хранилища, `API_URL`, режим мок-входа и режим ИИ.
+- `PATCH /api/admin/settings` — частичное обновление:
+
+```json
+{
+  "room_color": {
+    "yellow_threshold": 1,
+    "red_threshold": 3,
+    "critical_forces_red": true
+  },
+  "ai_analysis_enabled": true,
+  "map_refresh_seconds": 30
+}
+```
+
+`yellow_threshold` и `red_threshold` — целые 1–100, жёлтый не больше красного;
+`map_refresh_seconds` — 10–600.
+
+### Статистика
+
+`GET /api/admin/stats?days=14` (1–90 дней). Возвращает `totals` (заявки по
+статусам, предотвращённые, пользователи, аудитории, ПК, проблемные ПК),
+`by_room` и `period` — массив по дням `{ date, tickets, prevented }`.
+
 ## Локальные загрузки
 
 `GET /uploads/<path>` отдаёт файлы из `.data/uploads` с поддержкой
@@ -606,9 +782,17 @@ curl -X POST http://localhost:3000/api/tickets \
 массивами. Ожидаемый ответ бота:
 `{ "success": true, "data": { "delivered": true, "external_message_id": "..." } }`.
 
+### Локальная заглушка уведомлений
+
+Если `TELEGRAM_BOT_NOTIFY_URL` и `MAX_BOT_NOTIFY_URL` не заданы, а
+`MOCK_AUTH_ENABLED=true`, тот же payload дописывается в
+`DATA_DIR/mock-notifications.jsonl` (по умолчанию `.data/mock-notifications.jsonl`).
+На публичном сервере с `MOCK_AUTH_ENABLED=false` файл не создаётся — это только
+удобный способ увидеть исходящие уведомления без ботов.
+
 ## Служебные эндпоинты
 
-- `GET /api/health` — `{ success: true, data: { status: "ok", service: "academy-support-web" } }`.
+- `GET /api/health` — `{ success: true, data: { status: "ok", service: "system-vizor-top" } }`.
 - `POST /api/auth/init` и `GET /api/rooms*` не требуют сессии.
 - `POST /api/tickets`, `POST /api/ai/analyze-ticket`, `PATCH /api/tickets/:id`,
   история и профиль требуют сессию; `PATCH /api/tickets/:id` — ещё и роль

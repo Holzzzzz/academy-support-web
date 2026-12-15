@@ -15,7 +15,7 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
       role="group"
       aria-label="Тема оформления"
       className={cn(
-        "inline-flex shrink-0 items-center gap-0.5 rounded-full border border-line bg-surface/75 p-1 shadow-sm backdrop-blur",
+        "inline-flex shrink-0 items-center gap-0.5 rounded-lg border border-line bg-surface/75 p-1 shadow-sm backdrop-blur",
         className,
       )}
     >
@@ -25,7 +25,7 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
         aria-label="Светлая тема"
         aria-pressed={theme === null ? undefined : theme === "light"}
         title="Светлая тема"
-        className="theme-choice theme-choice-light inline-flex size-7 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+        className="theme-choice theme-choice-light inline-flex size-7 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
       >
         <Icon name="sun" size={14} />
       </button>
@@ -35,7 +35,7 @@ export function ThemeToggle({ className }: ThemeToggleProps) {
         aria-label="Тёмная тема"
         aria-pressed={theme === null ? undefined : theme === "dark"}
         title="Тёмная тема"
-        className="theme-choice theme-choice-dark inline-flex size-7 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
+        className="theme-choice theme-choice-dark inline-flex size-7 items-center justify-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/30"
       >
         <Icon name="moon" size={13} />
       </button>

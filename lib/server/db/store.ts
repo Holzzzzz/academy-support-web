@@ -4,6 +4,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { resolveDataDir } from "@/lib/server/paths";
 import { buildSeedDatabase } from "@/lib/server/db/seed";
+import { deriveWorkstationStatus, isTicketOpen } from "@/lib/domain/status";
 import type { MockDatabase } from "@/lib/server/db/types";
 
 interface StoreState {
@@ -68,25 +69,67 @@ async function ensureLoaded(): Promise<MockDatabase> {
   let data: MockDatabase;
   if (existsSync(filePath)) {
     const raw = await readFile(filePath, "utf8");
+    let parsed: Partial<MockDatabase> & { schema_version?: number };
     try {
-      data = JSON.parse(raw) as MockDatabase;
+      parsed = JSON.parse(raw) as Partial<MockDatabase> & { schema_version?: number };
     } catch {
       throw new Error(
         `Файл локальной БД повреждён: ${filePath}. Удалите каталог .data и перезапустите сервер.`,
       );
     }
     if (
-      !data ||
-      data.schema_version !== 1 ||
-      !Array.isArray(data.users) ||
-      !Array.isArray(data.tickets) ||
-      !Array.isArray(data.auth_tokens) ||
-      !Array.isArray(data.attachments) ||
-      !Array.isArray(data.prevented_tickets)
+      !parsed ||
+      !Array.isArray(parsed.users) ||
+      !Array.isArray(parsed.tickets) ||
+      !Array.isArray(parsed.auth_tokens) ||
+      !Array.isArray(parsed.attachments) ||
+      !Array.isArray(parsed.prevented_tickets)
     ) {
       throw new Error(
         `Формат локальной БД не поддерживается: ${filePath}. Удалите каталог .data и перезапустите сервер.`,
       );
+    }
+    if (parsed.schema_version === 1) {
+      // Миграция локальной БД со старой версии: добавляем комнаты, ПК и настройки,
+      // сохраняя пользователей, заявки и историю. Пользовательские правки комнат
+      // в версии 1 не существовали, поэтому берём сид из конфигов.
+      const seed = buildSeedDatabase();
+      const existingTickets = parsed.tickets!;
+      data = {
+        schema_version: 2,
+        seed_version: 2,
+        created_at: parsed.created_at ?? seed.created_at,
+        users: parsed.users!,
+        auth_tokens: parsed.auth_tokens!,
+        rooms: seed.rooms,
+        workstations: seed.workstations.map((station) => {
+          const priorities = existingTickets
+            .filter(
+              (ticket) =>
+                isTicketOpen(ticket.status) &&
+                ticket.workstation_ids.includes(station.id),
+            )
+            .map((ticket) => ticket.priority);
+          return { ...station, status: deriveWorkstationStatus(priorities) };
+        }),
+        tickets: existingTickets,
+        attachments: parsed.attachments!,
+        prevented_tickets: parsed.prevented_tickets!,
+        settings: seed.settings,
+      };
+      await persist(data, filePath);
+    } else if (
+      parsed.schema_version !== 2 ||
+      !Array.isArray(parsed.rooms) ||
+      !Array.isArray(parsed.workstations) ||
+      typeof parsed.settings !== "object" ||
+      parsed.settings === null
+    ) {
+      throw new Error(
+        `Формат локальной БД не поддерживается: ${filePath}. Удалите каталог .data и перезапустите сервер.`,
+      );
+    } else {
+      data = parsed as MockDatabase;
     }
   } else {
     data = buildSeedDatabase();

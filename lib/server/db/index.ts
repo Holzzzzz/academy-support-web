@@ -12,3 +12,6 @@ import { MockRepository } from "@/lib/server/db/mock-repository";
  *      в одной транзакции (см. docs/INTEGRATION.md).
  */
 export const repository: Repository = new MockRepository();
+
+/** Для служебной информации в админке; при переходе на PostgreSQL поменяйте на "postgresql". */
+export const storageKind = "mock" as const;

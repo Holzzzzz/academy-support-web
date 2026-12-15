@@ -3,10 +3,16 @@ import type {
   AuthTokenRecordBase,
   PreventedTicketRecord,
   Provider,
+  RoomIcon,
+  SpecsProfileId,
+  SvgCoords,
+  SystemSettings,
   TicketPriority,
   TicketStatus,
   User,
   UserRole,
+  WorkstationSpecs,
+  WorkstationStatus,
 } from "@/lib/types";
 
 export interface AuthTokenRecord extends AuthTokenRecordBase {}
@@ -30,15 +36,46 @@ export interface StoredAttachment extends Attachment {
   created_at: string;
 }
 
+export interface StoredRoom {
+  id: number;
+  number: string;
+  title: string;
+  floor: number;
+  icon: RoomIcon;
+  specs_profile: SpecsProfileId;
+  svg_coords: SvgCoords;
+  yellow_threshold: number | null;
+  red_threshold: number | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StoredWorkstation {
+  id: number;
+  room_id: number;
+  label: string;
+  pos_x: number;
+  pos_y: number;
+  status: WorkstationStatus;
+  qr_token: string;
+  api_url: string | null;
+  specs: WorkstationSpecs;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface MockDatabase {
   schema_version: number;
   seed_version: number;
   created_at: string;
   users: User[];
   auth_tokens: AuthTokenRecord[];
+  rooms: StoredRoom[];
+  workstations: StoredWorkstation[];
   tickets: StoredTicket[];
   attachments: StoredAttachment[];
   prevented_tickets: PreventedTicketRecord[];
+  settings: SystemSettings;
 }
 
 export interface CreateAuthTokenRecord {

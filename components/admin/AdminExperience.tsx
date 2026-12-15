@@ -7,7 +7,6 @@ import { Spinner } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
 import { TicketCard } from "@/components/tickets/TicketCard";
 import { TicketDetailsModal } from "@/components/tickets/TicketDetailsModal";
-import { FLOOR_BY_ROOM_NUMBER } from "@/config/floorplan";
 import { apiRequest } from "@/lib/client/api";
 import { roomColorLabel } from "@/lib/domain/status";
 import { TICKET_STATUS_META } from "@/lib/ticket-ui";
@@ -15,6 +14,7 @@ import type {
   RoomSummary,
   RoomsResponseData,
   Ticket,
+  TicketDeleteResult,
   TicketPriority,
   TicketStats,
   TicketStatus,
@@ -25,6 +25,16 @@ import { cn, plural, timeAgo } from "@/lib/utils";
 
 interface AdminExperienceProps {
   initialTicketId: number | null;
+  /** Встроенный режим для страницы профиля администратора. */
+  embedded?: boolean;
+  /** Встроенный режим без верхнего отступа и разделителя (внутри админ-панели). */
+  flush?: boolean;
+  /** Скрыть собственный заголовок (когда раздел уже оформлен админ-панелью). */
+  hideIntro?: boolean;
+  /** Вызывается после успешной смены статуса заявки. */
+  onTicketUpdated?: (ticket: Ticket) => void;
+  /** Вызывается после удаления заявки. */
+  onTicketDeleted?: (ticketId: number) => void;
 }
 
 type StatusFilter = "all" | TicketStatus;
@@ -34,11 +44,11 @@ type RoomFilter = "all" | number;
 const STATUS_CARDS: Array<{
   value: StatusFilter;
   label: string;
-  icon: "clipboard" | "sparkles" | "bolt" | "checkCircle";
+  icon: "clipboard" | "message" | "bolt" | "checkCircle";
   tone: "neutral" | "brand" | "amber" | "green";
 }> = [
   { value: "all", label: "Всего заявок", icon: "clipboard", tone: "neutral" },
-  { value: "new", label: "Новые", icon: "sparkles", tone: "brand" },
+  { value: "new", label: "Новые", icon: "message", tone: "brand" },
   { value: "in_progress", label: "В работе", icon: "bolt", tone: "amber" },
   { value: "resolved", label: "Решённые", icon: "checkCircle", tone: "green" },
 ];
@@ -88,7 +98,14 @@ function AdminSkeleton() {
   );
 }
 
-export function AdminExperience({ initialTicketId }: AdminExperienceProps) {
+export function AdminExperience({
+  initialTicketId,
+  embedded = false,
+  flush = false,
+  hideIntro = false,
+  onTicketUpdated,
+  onTicketDeleted,
+}: AdminExperienceProps) {
   const { toast } = useToast();
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [rooms, setRooms] = useState<RoomSummary[]>([]);
@@ -103,6 +120,7 @@ export function AdminExperience({ initialTicketId }: AdminExperienceProps) {
   const [search, setSearch] = useState("");
   const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
   const initialOpenedRef = useRef(false);
 
   const load = useCallback(async (silent = false) => {
@@ -224,12 +242,16 @@ export function AdminExperience({ initialTicketId }: AdminExperienceProps) {
 
   const openTicket = (ticketId: number) => {
     setSelectedTicketId(ticketId);
-    window.history.replaceState(null, "", `/admin?ticket=${ticketId}`);
+    if (!embedded) {
+      window.history.replaceState(null, "", `/admin?ticket=${ticketId}`);
+    }
   };
 
   const closeTicket = () => {
     setSelectedTicketId(null);
-    window.history.replaceState(null, "", "/admin");
+    if (!embedded) {
+      window.history.replaceState(null, "", "/admin");
+    }
   };
 
   const changeStatus = async (ticket: Ticket, nextStatus: TicketStatus) => {
@@ -246,6 +268,7 @@ export function AdminExperience({ initialTicketId }: AdminExperienceProps) {
       setTickets((current) =>
         current.map((item) => (item.id === result.ticket.id ? result.ticket : item)),
       );
+      onTicketUpdated?.(result.ticket);
       toast({
         title: `Заявка №${ticket.id} — ${TICKET_STATUS_META[nextStatus].label}`,
         description: `Аудитория ${result.ticket.room.number}: ${roomColorLabel(result.room_status_color).toLowerCase()}.`,
@@ -265,32 +288,86 @@ export function AdminExperience({ initialTicketId }: AdminExperienceProps) {
     }
   };
 
+  const deleteTicket = async (ticket: Ticket) => {
+    if (deletingId !== null) return;
+    setDeletingId(ticket.id);
+    try {
+      await apiRequest<TicketDeleteResult>(`/api/tickets/${ticket.id}`, {
+        method: "DELETE",
+      });
+      setTickets((current) => current.filter((item) => item.id !== ticket.id));
+      if (selectedTicketId === ticket.id) setSelectedTicketId(null);
+      onTicketDeleted?.(ticket.id);
+      toast({
+        title: `Заявка №${ticket.id} удалена`,
+        tone: "success",
+      });
+    } catch (deleteError) {
+      toast({
+        title: "Не удалось удалить заявку",
+        description:
+          deleteError instanceof Error
+            ? deleteError.message
+            : "Попробуйте ещё раз.",
+        tone: "error",
+      });
+    } finally {
+      setDeletingId(null);
+    }
+  };
+
   return (
-    <main className="container-app pb-12 pt-7 sm:pt-9">
+    <section
+      className={cn(
+        embedded
+          ? flush
+            ? ""
+            : "mt-12 border-t border-line pt-9"
+          : "container-app pb-12 pt-7 sm:pt-9",
+      )}
+      aria-label={embedded ? "Панель управления заявками" : undefined}
+      aria-labelledby={embedded && !hideIntro ? "admin-panel-title" : undefined}
+    >
       <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-        <div className="max-w-[690px]">
-          <p className="eyebrow">
-            <Icon name="admin" size={14} />
-            Администрирование
-          </p>
-          <h1 className="mt-2.5 text-balance text-[34px] font-extrabold leading-[1.02] tracking-[-0.05em] text-ink sm:text-[44px] xl:text-[50px]">
-            Заявки академии
-          </h1>
-          <p className="mt-3 max-w-[560px] text-[14px] leading-6 text-muted">
-            Следите за очередью, берите обращения в работу и закрывайте их
-            после ремонта. Цвет аудитории на карте обновится автоматически.
-          </p>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <div className="flex items-center gap-3 rounded-[18px] border border-line bg-surface px-3.5 py-2.5 shadow-sm">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-brand-soft text-brand">
-              <Icon name="sparkles" size={17} />
+        {!hideIntro && (
+          <div className="max-w-[690px]">
+            <p className="eyebrow">
+              <Icon name="admin" size={14} />
+              Администрирование
+            </p>
+            {embedded ? (
+              <h2
+                id="admin-panel-title"
+                className="mt-2 font-display text-[30px] leading-tight tracking-[-0.02em] text-ink sm:text-[36px]"
+              >
+                Панель управления заявками
+              </h2>
+            ) : (
+              <h1 className="mt-2.5 text-balance font-display text-[34px] leading-[1.05] tracking-[-0.02em] text-ink sm:text-[44px] xl:text-[50px]">
+                Заявки академии
+              </h1>
+            )}
+            <p className="mt-3 max-w-[560px] text-[14px] leading-6 text-muted">
+              Следите за очередью, берите обращения в работу и закрывайте их
+              после ремонта. Цвет аудитории на карте обновится автоматически.
+            </p>
+          </div>
+        )}
+        <div
+          className={cn(
+            "flex shrink-0 items-center gap-2",
+            hideIntro && "ml-auto",
+          )}
+        >
+          <div className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3.5 py-2.5 shadow-sm">
+            <span className="flex size-9 items-center justify-center rounded-lg bg-brand-soft text-brand">
+              <Icon name="shield" size={17} />
             </span>
             <div>
               <p className="text-[9px] font-bold uppercase tracking-[0.11em] text-muted">
-                ИИ предотвратил
+                Помощник предотвратил
               </p>
-              <p className="mt-0.5 text-[16px] font-extrabold leading-none text-ink">
+              <p className="mt-0.5 text-[16px] font-semibold leading-none text-ink">
                 {stats.prevented}{" "}
                 <span className="text-[10px] font-semibold text-muted">
                   {plural(stats.prevented, "заявку", "заявки", "заявок")}
@@ -302,7 +379,7 @@ export function AdminExperience({ initialTicketId }: AdminExperienceProps) {
             type="button"
             onClick={() => void load(true)}
             disabled={refreshing}
-            className="btn-outline h-[50px] w-[50px] shrink-0 rounded-[18px] p-0"
+            className="btn-outline h-11 w-11 shrink-0 p-0"
             aria-label="Обновить список заявок"
             title="Обновить"
           >
@@ -357,9 +434,9 @@ export function AdminExperience({ initialTicketId }: AdminExperienceProps) {
                   onClick={() => setStatusFilter(card.value)}
                   aria-pressed={active}
                   className={cn(
-                    "group relative flex items-center gap-3.5 rounded-[24px] border bg-surface p-4 text-left shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-ink/15 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15",
+                    "group relative flex items-center gap-3.5 rounded-lg border bg-surface p-4 text-left shadow-card transition-all duration-200 hover:border-ink/15 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand/15",
                     active
-                      ? "border-brand ring-4 ring-brand/10"
+                      ? "border-brand ring-3 ring-brand/10"
                       : "border-line",
                   )}
                 >
@@ -382,7 +459,7 @@ export function AdminExperience({ initialTicketId }: AdminExperienceProps) {
                         card.label
                       )}
                     </span>
-                    <span className="mt-1 block text-[28px] font-extrabold leading-none tracking-[-0.04em] text-ink">
+                    <span className="mt-1 block font-display text-[28px] font-bold leading-none tracking-[-0.02em] text-ink">
                       {count}
                     </span>
                   </span>
@@ -410,7 +487,7 @@ export function AdminExperience({ initialTicketId }: AdminExperienceProps) {
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Поиск по заявкам…"
                 aria-label="Поиск по номеру, аудитории, ПК, автору или тексту"
-                className="field-input h-[50px] py-0 pl-11"
+                className="field-input h-11 py-0 pl-11"
               />
               {search && (
                 <button
@@ -434,13 +511,13 @@ export function AdminExperience({ initialTicketId }: AdminExperienceProps) {
                   event.target.value === "all" ? "all" : Number(event.target.value),
                 )
               }
-              className="field-input select-field h-[50px] py-0 sm:w-[200px]"
+              className="field-input select-field h-11 py-0 sm:w-[200px]"
             >
               <option value="all">Все аудитории</option>
               {rooms.map((room) => (
                 <option key={room.id} value={room.id}>
                   {room.number} ·{" "}
-                  {FLOOR_BY_ROOM_NUMBER.get(room.number)?.room.title ?? "Аудитория"}
+                  {room.title}
                 </option>
               ))}
             </select>
@@ -453,7 +530,7 @@ export function AdminExperience({ initialTicketId }: AdminExperienceProps) {
               onChange={(event) =>
                 setPriorityFilter(event.target.value as PriorityFilter)
               }
-              className="field-input select-field h-[50px] py-0 sm:w-[180px]"
+              className="field-input select-field h-11 py-0 sm:w-[180px]"
             >
               <option value="all">Любой приоритет</option>
               <option value="normal">Обычные</option>
@@ -463,7 +540,7 @@ export function AdminExperience({ initialTicketId }: AdminExperienceProps) {
               <button
                 type="button"
                 onClick={resetFilters}
-                className="btn-ghost h-[50px] shrink-0 px-3 text-[12px] text-muted"
+                className="btn-ghost h-11 shrink-0 px-3 text-[12px] text-muted"
               >
                 <Icon name="x" size={15} />
                 Сбросить
@@ -510,7 +587,7 @@ export function AdminExperience({ initialTicketId }: AdminExperienceProps) {
                             type="button"
                             onClick={() => void changeStatus(ticket, nextStatus)}
                             disabled={updatingId !== null}
-                            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-night px-3 text-[11px] font-bold text-white transition hover:bg-brand-solid focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-night px-3 text-[11px] font-semibold text-white transition hover:bg-brand-solid focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-50"
                           >
                             {isUpdating ? (
                               <Spinner size={14} />
@@ -546,10 +623,14 @@ export function AdminExperience({ initialTicketId }: AdminExperienceProps) {
         onClose={closeTicket}
         admin
         updating={selectedTicket !== null && updatingId === selectedTicket.id}
+        deleting={selectedTicket !== null && deletingId === selectedTicket.id}
         onStatusChange={(nextStatus) => {
           if (selectedTicket) void changeStatus(selectedTicket, nextStatus);
         }}
+        onDelete={() => {
+          if (selectedTicket) void deleteTicket(selectedTicket);
+        }}
       />
-    </main>
+    </section>
   );
 }

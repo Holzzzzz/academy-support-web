@@ -149,6 +149,29 @@ export function resolvePublicUploadPath(segments: string[]): string | null {
   return candidate;
 }
 
+/** Удаляет локальные файлы по URL вида /uploads/tickets/... (после удаления заявки). */
+export async function removeUploadUrls(urls: string[]): Promise<void> {
+  await Promise.all(
+    urls.map(async (url) => {
+      if (!url.startsWith("/uploads/")) return;
+      let segments: string[];
+      try {
+        segments = url
+          .slice("/uploads/".length)
+          .split("/")
+          .map((segment) => decodeURIComponent(segment));
+      } catch {
+        return;
+      }
+      const filePath = resolvePublicUploadPath(segments);
+      if (!filePath) return;
+      await rm(filePath, { force: true }).catch(() => undefined);
+      const parent = path.dirname(filePath);
+      await rm(parent, { force: true }).catch(() => undefined);
+    }),
+  );
+}
+
 const CONTENT_TYPES: Record<string, string> = {
   jpg: "image/jpeg",
   jpeg: "image/jpeg",

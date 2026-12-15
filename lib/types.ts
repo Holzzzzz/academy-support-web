@@ -7,6 +7,8 @@
 export type Provider = "telegram" | "max";
 export type UserRole = "student" | "teacher" | "admin";
 export type RoomColor = "green" | "yellow" | "red";
+export type RoomIcon = "code" | "terminal" | "network" | "cpu";
+export type SpecsProfileId = "informatics" | "programming" | "networks" | "robotics";
 export type WorkstationStatus = "ok" | "warning" | "broken";
 export type TicketStatus = "new" | "in_progress" | "resolved";
 export type TicketPriority = "normal" | "critical";
@@ -40,6 +42,8 @@ export interface SessionUser {
   role: UserRole;
   group_name: string | null;
   username: string | null;
+  telegram_id: string | null;
+  max_id: string | null;
   display_name: string;
   initials: string;
   is_profile_complete: boolean;
@@ -72,13 +76,21 @@ export interface Workstation {
   status: WorkstationStatus;
   qr_token: string;
   specs: WorkstationSpecs;
+  /** Статический адрес API/агента мониторинга; задаётся администратором. */
+  api_url: string | null;
 }
 
 export interface RoomSummary {
   id: number;
   number: string;
+  title: string;
   floor: number;
+  icon: RoomIcon;
+  specs_profile: SpecsProfileId;
   svg_coords: SvgCoords;
+  /** Индивидуальные пороги цвета; null — используются глобальные настройки. */
+  yellow_threshold: number | null;
+  red_threshold: number | null;
   status_color: RoomColor;
   open_tickets_count: number;
   affected_workstations_count: number;
@@ -102,6 +114,34 @@ export interface RoomsResponseData {
   meta: RoomsMeta;
 }
 
+export interface RoomInput {
+  number: string;
+  title: string;
+  floor: number;
+  icon: RoomIcon;
+  specs_profile: SpecsProfileId;
+  svg_coords: SvgCoords;
+  yellow_threshold: number | null;
+  red_threshold: number | null;
+}
+
+export interface WorkstationCreateInput {
+  room_id: number;
+  label: string;
+  pos_x: number;
+  pos_y: number;
+  status: WorkstationStatus;
+  api_url: string | null;
+}
+
+export interface WorkstationUpdateInput {
+  label?: string;
+  pos_x?: number;
+  pos_y?: number;
+  status?: WorkstationStatus;
+  api_url?: string | null;
+}
+
 export interface TicketAuthor {
   id: number;
   first_name: string;
@@ -117,6 +157,7 @@ export interface TicketWorkstation {
   pos_x: number;
   pos_y: number;
   status: WorkstationStatus;
+  api_url: string | null;
 }
 
 export interface Attachment {
@@ -198,6 +239,79 @@ export interface PreventedTicketRecord {
   created_at: string;
 }
 
+export interface TicketDeleteResult {
+  ticket_id: number;
+  room_id: number;
+  room_status_color: RoomColor;
+  deleted_attachments: string[];
+}
+
+export interface RoomColorRules {
+  /** Сколько проблемных ПК достаточно для жёлтого статуса аудитории. */
+  yellow_threshold: number;
+  /** Сколько проблемных ПК достаточно для красного статуса аудитории. */
+  red_threshold: number;
+  /** Открытая critical-заявка сразу делает аудиторию красной. */
+  critical_forces_red: boolean;
+}
+
+export interface SystemSettings {
+  room_color: RoomColorRules;
+  /** Базовые параметры: мониторинг ИИ и период автообновления карты. */
+  ai_analysis_enabled: boolean;
+  map_refresh_seconds: number;
+}
+
+export interface AdminSystemInfo {
+  project_name: string;
+  storage: "mock" | "postgresql";
+  api_url: string | null;
+  mock_auth_enabled: boolean;
+  ai_mode: "mock" | "qwen";
+}
+
+export interface AdminSettingsData {
+  settings: SystemSettings;
+  system: AdminSystemInfo;
+}
+
+export interface AdminRoomStat {
+  room_id: number;
+  number: string;
+  title: string;
+  status_color: RoomColor;
+  total_tickets: number;
+  open_tickets: number;
+  resolved_tickets: number;
+  prevented: number;
+  problem_workstations: number;
+  total_workstations: number;
+}
+
+export interface AdminPeriodStat {
+  date: string;
+  tickets: number;
+  prevented: number;
+}
+
+export interface AdminStats {
+  days: number;
+  totals: {
+    tickets: number;
+    new: number;
+    in_progress: number;
+    resolved: number;
+    prevented: number;
+    users: number;
+    rooms: number;
+    workstations: number;
+    problem_workstations: number;
+    open_tickets: number;
+  };
+  by_room: AdminRoomStat[];
+  period: AdminPeriodStat[];
+}
+
 /** Внутреннее представление auth_token (используется только сервером). */
 export interface AuthTokenRecordBase {
   token: string;
@@ -231,6 +345,7 @@ export type ApiErrorCode =
   | "UNAUTHORIZED"
   | "FORBIDDEN"
   | "NOT_FOUND"
+  | "CONFLICT"
   | "INVALID_API_KEY"
   | "TOKEN_INVALID"
   | "TOKEN_EXPIRED"

@@ -48,6 +48,9 @@ export type IconName =
   | "dots"
   | "spinner"
   | "shield"
+  | "settings"
+  | "edit"
+  | "chart"
   | "sun"
   | "moon";
 
@@ -262,6 +265,26 @@ const STROKE_ICONS: Partial<Record<IconName, React.ReactNode>> = {
     <>
       <path d="M12 3 5 6v6c0 4.2 2.8 7.7 7 9 4.2-1.3 7-4.8 7-9V6l-7-3Z" />
       <path d="m9 12 2 2 4-4" />
+    </>
+  ),
+  settings: (
+    <>
+      <path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h6M14 18h6" />
+      <circle cx="15" cy="6" r="2" />
+      <circle cx="9" cy="12" r="2" />
+      <circle cx="12" cy="18" r="2" />
+    </>
+  ),
+  edit: (
+    <>
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" />
+    </>
+  ),
+  chart: (
+    <>
+      <path d="M4 20V10M10 20V4M16 20v-7" />
+      <path d="M2 20h20" />
     </>
   ),
   sun: (

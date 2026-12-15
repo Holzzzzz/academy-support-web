@@ -105,7 +105,7 @@ export function Modal({
         aria-describedby={describedBy}
         tabIndex={-1}
         className={cn(
-          "relative z-10 max-h-[92dvh] w-full animate-fade-up overflow-y-auto rounded-t-[32px] bg-paper shadow-float focus:outline-none sm:rounded-[32px]",
+          "relative z-10 max-h-[92dvh] w-full animate-fade-up overflow-y-auto rounded-t-xl bg-paper shadow-float focus:outline-none sm:rounded-xl",
           className,
         )}
       >

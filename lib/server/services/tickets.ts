@@ -6,12 +6,17 @@ import {
 import type { NewAttachment } from "@/lib/server/db/types";
 import { repository } from "@/lib/server/db";
 import { ApiError, badRequest } from "@/lib/server/errors";
-import { persistUploads, validateUploadedFile } from "@/lib/server/uploads";
+import {
+  persistUploads,
+  removeUploadUrls,
+  validateUploadedFile,
+} from "@/lib/server/uploads";
 import type {
   PreventedTicketRecord,
   RoomColor,
   Ticket,
   TicketCreateResult,
+  TicketDeleteResult,
   TicketPriority,
   TicketStatus,
   TicketStatusUpdate,
@@ -235,6 +240,12 @@ export async function updateTicketStatus(
   }
   const status: TicketStatus = statusInput;
   return repository.updateTicketStatus(ticketId, status);
+}
+
+export async function deleteTicket(ticketId: number): Promise<TicketDeleteResult> {
+  const result = await repository.deleteTicket(ticketId);
+  await removeUploadUrls(result.deleted_attachments);
+  return result;
 }
 
 export function parseTicketId(raw: string): number {

@@ -27,14 +27,14 @@ export function TicketCard({ ticket, onOpen, footer, className }: TicketCardProp
   return (
     <article
       className={cn(
-        "panel group overflow-hidden p-4 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-float sm:p-5",
+        "panel group overflow-hidden p-4 transition-colors duration-200 hover:border-ink/15 sm:p-5",
         className,
       )}
     >
       <button
         type="button"
         onClick={onOpen}
-        className="block w-full rounded-2xl text-left focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand/15"
+        className="block w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-brand/15"
         aria-label={`Открыть заявку №${ticket.id}`}
       >
         <span className="flex items-center justify-between gap-3">
@@ -58,7 +58,7 @@ export function TicketCard({ ticket, onOpen, footer, className }: TicketCardProp
         </span>
 
         <span className="mt-3.5 flex items-start gap-3.5">
-          <span className="flex size-12 shrink-0 flex-col items-center justify-center rounded-[15px] border border-ink/[0.05] bg-paper font-mono text-[15px] font-semibold tracking-tight text-ink-soft">
+          <span className="flex size-12 shrink-0 flex-col items-center justify-center rounded-lg border border-line bg-paper font-mono text-[15px] font-semibold tracking-tight text-ink-soft">
             {ticket.room.number}
           </span>
           <span className="min-w-0 flex-1">
@@ -102,8 +102,8 @@ export function TicketCard({ ticket, onOpen, footer, className }: TicketCardProp
           </span>
           <span className="flex shrink-0 items-center gap-2.5 text-muted">
             {ticket.ai_summary && (
-              <span title="Есть резюме ИИ" className="text-brand">
-                <Icon name="sparkles" size={14} />
+              <span title="Есть резюме помощника" className="text-brand">
+                <Icon name="info" size={14} />
               </span>
             )}
             {photoCount > 0 && (

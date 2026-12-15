@@ -7,7 +7,7 @@ export const TICKET_STATUS_META: Record<
 > = {
   new: {
     label: "Новая",
-    icon: "sparkles",
+    icon: "message",
     badgeClass: "bg-brand-soft text-brand",
     dotClass: "bg-brand",
   },
