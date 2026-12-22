@@ -4,7 +4,9 @@ import { handleRouteError, ok, readJsonObject } from "@/lib/server/http";
 import { repository } from "@/lib/server/db";
 import { assertInternalApiKey } from "@/lib/server/session";
 import { parseProviderStrict } from "@/lib/server/services/auth";
+import { writeAudit } from "@/lib/server/services/audit";
 import { parseTicketId, updateTicketStatus } from "@/lib/server/services/tickets";
+import { TICKET_STATUS_META } from "@/lib/ticket-ui";
 
 export const runtime = "nodejs";
 
@@ -39,7 +41,25 @@ export async function PATCH(
     }
     const { id } = await context.params;
     const ticketId = parseTicketId(id);
-    const result = await updateTicketStatus(ticketId, body.status);
+    let comment: string | null = null;
+    if (body.comment !== undefined && body.comment !== null) {
+      if (typeof body.comment !== "string") {
+        throw badRequest("comment должен быть строкой.");
+      }
+      comment = body.comment.trim() || null;
+      if (comment && comment.length > 1000) {
+        throw badRequest("Комментарий не должен превышать 1000 символов.");
+      }
+    }
+    const result = await updateTicketStatus(ticketId, body.status, admin, comment);
+    await writeAudit(
+      admin,
+      "ticket.status.update",
+      "ticket",
+      ticketId,
+      `Заявка №${ticketId}: ${TICKET_STATUS_META[body.status].label}`,
+      { room_id: result.ticket.room_id, comment },
+    );
     return ok(
       {
         ticket_id: result.ticket_id,

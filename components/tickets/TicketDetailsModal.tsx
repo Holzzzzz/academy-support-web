@@ -25,7 +25,10 @@ interface TicketDetailsModalProps {
   admin?: boolean;
   updating?: boolean;
   deleting?: boolean;
-  onStatusChange?: (status: TicketStatus) => void;
+  onStatusChange?: (
+    status: TicketStatus,
+    comment: string | null,
+  ) => boolean | void | Promise<boolean | void>;
   onDelete?: () => void;
 }
 
@@ -40,10 +43,17 @@ export function TicketDetailsModal({
   onDelete,
 }: TicketDetailsModalProps) {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [statusComment, setStatusComment] = useState("");
   useEffect(() => {
     setConfirmDelete(false);
+    setStatusComment("");
   }, [ticket?.id, open]);
   if (!ticket) return null;
+  const submitStatus = async (status: TicketStatus) => {
+    if (!onStatusChange) return;
+    const result = await onStatusChange(status, statusComment.trim() || null);
+    if (result !== false) setStatusComment("");
+  };
   const author = ticket.author;
   const authorName =
     `${author.first_name} ${author.last_name}`.trim() ||
@@ -111,11 +121,12 @@ export function TicketDetailsModal({
               {STATUS_OPTIONS.map((status) => {
                 const meta = TICKET_STATUS_META[status];
                 const active = ticket.status === status;
+                const reopen = status === "in_progress" && ticket.status === "resolved";
                 return (
                   <button
                     key={status}
                     type="button"
-                    onClick={() => onStatusChange(status)}
+                    onClick={() => void submitStatus(status)}
                     disabled={active || updating}
                     aria-pressed={active}
                     className={cn(
@@ -126,14 +137,28 @@ export function TicketDetailsModal({
                       updating && !active && "opacity-50",
                     )}
                   >
-                    <Icon name={meta.icon} size={16} />
-                    {meta.label}
+                    <Icon name={reopen ? "refresh" : meta.icon} size={16} />
+                    {reopen ? "Открыть снова" : meta.label}
                   </button>
                 );
               })}
             </div>
+            <label htmlFor="ticket-status-comment" className="field-label mt-3">
+              Комментарий к изменению статуса
+            </label>
+            <textarea
+              id="ticket-status-comment"
+              value={statusComment}
+              onChange={(event) => setStatusComment(event.target.value)}
+              disabled={updating}
+              maxLength={1000}
+              rows={2}
+              placeholder="Например: заменён кабель питания, проверить повторно."
+              className="field-input min-h-[76px] resize-y py-2.5 text-[12px] leading-5 disabled:opacity-60"
+            />
             <p className="mt-2.5 px-0.5 text-[11px] leading-4 text-muted">
-              После смены статуса цвет аудитории и статусы ПК пересчитаются автоматически.
+              Необязательно. Комментарий увидят автор заявки и администраторы.
+              Статус аудитории и ПК пересчитается автоматически.
             </p>
           </div>
         )}
@@ -267,6 +292,47 @@ export function TicketDetailsModal({
             <MediaGallery attachments={ticket.attachments} />
           </div>
         )}
+
+        <section className="mt-5" aria-label="История заявки">
+          <h3 className="mb-2 text-[12px] font-bold text-muted">История заявки</h3>
+          {ticket.events.length > 0 ? (
+            <ol className="ml-1 space-y-3 border-l border-line pl-4">
+              {ticket.events.map((event) => {
+                const fromLabel = event.from_status
+                  ? TICKET_STATUS_META[event.from_status].label
+                  : null;
+                const toLabel = event.to_status
+                  ? TICKET_STATUS_META[event.to_status].label
+                  : null;
+                return (
+                  <li key={event.id} className="relative">
+                    <span className="absolute -left-[21px] top-1.5 size-2 rounded-full bg-brand" />
+                    <p className="text-[12px] font-semibold text-ink">
+                      {event.type === "created"
+                        ? "Заявка создана"
+                        : `${fromLabel ?? "—"} → ${toLabel ?? "—"}`}
+                    </p>
+                    <p className="mt-0.5 text-[11px] leading-4 text-muted">
+                      {event.actor_name}
+                      {event.actor_role !== "system"
+                        ? ` · ${roleLabel(event.actor_role)}`
+                        : ""}
+                      {" · "}
+                      {formatDateTime(event.created_at)}
+                    </p>
+                    {event.comment && (
+                      <p className="mt-1.5 rounded-lg border border-line bg-cream/60 px-3 py-2 text-[12px] leading-5 text-ink-soft">
+                        {event.comment}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          ) : (
+            <p className="text-[12px] text-muted">История пока пуста.</p>
+          )}
+        </section>
 
         <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-ink/[0.06] pt-4 text-[11px] text-muted">
           <span>Создана: {formatDateTime(ticket.created_at)}</span>

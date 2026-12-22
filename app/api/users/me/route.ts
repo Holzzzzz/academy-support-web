@@ -4,6 +4,7 @@ import { badRequest, forbidden } from "@/lib/server/errors";
 import { handleRouteError, ok, readJsonObject } from "@/lib/server/http";
 import { repository } from "@/lib/server/db";
 import { clearSessionCookie, requireUser } from "@/lib/server/session";
+import { writeAudit } from "@/lib/server/services/audit";
 import { removeUploadUrls } from "@/lib/server/uploads";
 
 export const runtime = "nodejs";
@@ -20,9 +21,6 @@ export async function GET(request: NextRequest) {
 export async function PATCH(request: NextRequest) {
   try {
     const user = await requireUser(request);
-    if (user.role === "admin") {
-      throw forbidden("Администратор не заполняет студенческую анкету.");
-    }
     const body = await readJsonObject(request);
     const firstName = typeof body.first_name === "string" ? body.first_name.trim() : "";
     const lastName = typeof body.last_name === "string" ? body.last_name.trim() : "";
@@ -31,6 +29,17 @@ export async function PATCH(request: NextRequest) {
     }
     if (!lastName || lastName.length > 80) {
       throw badRequest("Укажите фамилию (до 80 символов).");
+    }
+    if (user.role === "admin") {
+      if (
+        body.role !== undefined &&
+        body.role !== null &&
+        body.role !== "admin"
+      ) {
+        throw forbidden("Роль администратора нельзя изменить из профиля.");
+      }
+      const updated = await repository.updateUserNames(user.id, firstName, lastName);
+      return ok(toSessionUser(updated));
     }
     if (body.role !== "student" && body.role !== "teacher") {
       throw badRequest("Роль должна быть student или teacher.");
@@ -63,6 +72,14 @@ export async function DELETE(request: NextRequest) {
   try {
     const user = await requireUser(request);
     const result = await repository.deleteUser(user.id);
+    await writeAudit(
+      user,
+      "profile.delete",
+      "profile",
+      user.id,
+      `Профиль #${user.id} удалён`,
+      { role: user.role },
+    );
     await removeUploadUrls(result.deleted_attachments);
     const response = NextResponse.json(
       { success: true, data: result },

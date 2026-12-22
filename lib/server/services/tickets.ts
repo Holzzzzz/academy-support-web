@@ -234,12 +234,24 @@ export async function createTicketFromForm(
 export async function updateTicketStatus(
   ticketId: number,
   statusInput: unknown,
+  actor: User,
+  commentInput?: unknown,
 ): Promise<TicketStatusUpdate> {
   if (statusInput !== "new" && statusInput !== "in_progress" && statusInput !== "resolved") {
     throw badRequest("status должен быть new, in_progress или resolved.");
   }
+  let comment: string | null = null;
+  if (commentInput !== undefined && commentInput !== null) {
+    if (typeof commentInput !== "string") {
+      throw badRequest("comment должен быть строкой.");
+    }
+    comment = commentInput.trim() || null;
+    if (comment && comment.length > 1000) {
+      throw badRequest("Комментарий не должен превышать 1000 символов.");
+    }
+  }
   const status: TicketStatus = statusInput;
-  return repository.updateTicketStatus(ticketId, status);
+  return repository.updateTicketStatus(ticketId, status, actor, comment);
 }
 
 export async function deleteTicket(ticketId: number): Promise<TicketDeleteResult> {

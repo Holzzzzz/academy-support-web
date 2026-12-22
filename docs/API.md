@@ -3,6 +3,8 @@
 Базовый URL: `APP_URL` (локально `http://localhost:3000`). Для запросов из ботов
 используйте `API_URL` — внутренний адрес этого же сервиса.
 
+Машиночитаемая спецификация — [`docs/openapi.yaml`](openapi.yaml).
+
 ## Общие правила
 
 - JSON-запросы: `Content-Type: application/json; charset=utf-8`.
@@ -26,6 +28,13 @@
 - API также принимает `Authorization: Bearer <jwt>`.
 - Внутренние запросы ботов защищены заголовком
   `X-Internal-Api-Key: <INTERNAL_API_KEY>`.
+- Мутирующие браузерные запросы (`POST`, `PUT`, `PATCH`, `DELETE`) должны иметь
+  `Origin` или `Referer` этого же сайта. Иначе сервер вернёт
+  `403 ORIGIN_MISMATCH`. Исключения — серверные интеграции:
+  `/api/auth/confirm` и `/api/internal/*` (их защищает `X-Internal-Api-Key`).
+- `POST /api/auth/init` ограничен 12 запросами в минуту на IP (для запросов без
+  доверенного IP — 120). `POST /api/auth/link/init` — 5 запросов в минуту на
+  пользователя.
 - Без сессии доступны `auth/init`, `auth/status`, health, чтение карты/комнат,
   `GET /api/settings/public`, поиск по QR и загруженные файлы. Создание заявок,
   AI-анализ, история, профиль и все `/api/admin/*` требуют сессию; для
@@ -68,6 +77,7 @@
     "token": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
     "code": "703957",
     "provider": "telegram",
+    "purpose": "login",
     "expires_at": "2026-11-29T10:20:00.000Z",
     "expires_in": 300,
     "deep_link": "https://t.me/academy_bot?start=a1b2c3d4-e5f6-7890-abcd-ef1234567890",
@@ -78,6 +88,8 @@
 
 `deep_link` равен `null`, если шаблон диплинка для провайдера не настроен.
 `mock_auth_enabled` показывает фронтенду, можно ли рисовать локальную кнопку.
+`purpose` равен `login` для входа и `link` для привязки второго мессенджера.
+Слишком частые запросы с одного IP возвращают `429 RATE_LIMITED`.
 
 ### `POST /api/auth/confirm`
 
@@ -118,6 +130,10 @@
 привязывается к профилю. Впервые вошедший пользователь заполняет профиль через
 браузер. Если ID входит в `ADMIN_TELEGRAM_IDS` / `ADMIN_MAX_IDS`, новый
 пользователь сразу получает `admin`. Существующая роль не перезаписывается.
+Если токен создан через `/api/auth/link/init`, пользователь не создаётся:
+мессенджер привязывается к `link_user_id`, а ответ содержит существующего
+пользователя. Занятый другим профилем `messenger_user_id` даёт
+`409 MESSENGER_ALREADY_LINKED`.
 
 Ошибки:
 
@@ -128,6 +144,7 @@
 | 400 | `TOKEN_EXPIRED` | Прошло больше 5 минут |
 | 400 | `TOKEN_ALREADY_USED` | Токен уже подтверждён |
 | 400 | `PROVIDER_MISMATCH` | Токен выдан для другого мессенджера |
+| 409 | `MESSENGER_ALREADY_LINKED` | Мессенджер уже привязан к другому профилю |
 
 ### `GET /api/auth/status?token=<uuid>`
 
@@ -150,6 +167,10 @@ Polling из браузера. В качестве `token` использует�
       "role": "student",
       "group_name": null,
       "username": "ivan_petrov",
+      "telegram_id": "123456789",
+      "telegram_username": "ivan_petrov",
+      "max_id": null,
+      "max_username": null,
       "display_name": "Иван Петров",
       "initials": "ИП",
       "is_profile_complete": false,
@@ -166,6 +187,28 @@ Polling из браузера. В качестве `token` использует�
 ### `POST /api/auth/logout`
 
 Очищает cookie. Ответ: `{ success: true, data: { logged_out: true } }`.
+
+### `POST /api/auth/link/init`
+
+Привязка второго мессенджера к текущему профилю. Требует сессию.
+
+```json
+{ "provider": "max" }
+```
+
+Ответ — как у `/api/auth/init`, но `purpose` равен `"link"`. Пользователь
+открывает бота и отправляет ему 6-значный код; подтверждение идёт через тот же
+`POST /api/auth/confirm` (с `X-Internal-Api-Key`). Лимит — 5 запросов в минуту на
+пользователя. Если этот провайдер уже привязан, вернётся
+`409 PROVIDER_ALREADY_LINKED`; если мессенджер уже принадлежит другому профилю —
+`409 MESSENGER_ALREADY_LINKED`.
+
+### `GET /api/auth/link/status?token=<uuid>`
+
+Polling привязки. Требует сессию и ссылку на link-токен **того же** пользователя.
+Ответ — `{ status: "pending" | "confirmed" | "expired", user? }`. При
+`confirmed` сессия не перевыпускается: мессенджер просто добавляется к текущему
+профилю. Обычный login-токен здесь вернёт `TOKEN_INVALID`.
 
 ### `POST /api/dev/auth/confirm` — локальный мок-бот
 
@@ -198,7 +241,9 @@ Polling из браузера. В качестве `token` использует�
     "group_name": "ИС-21",
     "username": "ivan_petrov",
     "telegram_id": "123456789",
+    "telegram_username": "ivan_petrov",
     "max_id": null,
+    "max_username": null,
     "display_name": "Иван Петров",
     "initials": "ИП",
     "is_profile_complete": true,
@@ -230,6 +275,9 @@ Polling из браузера. В качестве `token` использует�
 - `role`: `student` или `teacher`.
 - `group_name`: обязательна для студента, для преподавателя игнорируется и
   сохраняется как `null`.
+- Администратор может передать только `first_name` и `last_name` — роль и группу
+  этот эндпоинт не меняет. Это же используется при онбординге, если у админа не
+  заполнена фамилия.
 - Ответ — обновлённый `user`.
 
 ### `DELETE /api/users/me`
@@ -345,8 +393,9 @@ Polling из браузера. В качестве `token` использует�
         "pos_x": 25,
         "pos_y": 54,
         "status": "broken",
+        "manual_status": null,
+        "status_source": "tickets",
         "qr_token": "…",
-        "api_url": "http://pc-8.academy.local:9100",
         "specs": {
           "os": "Windows 10 Pro 22H2",
           "cpu": "AMD Ryzen 5 5600",
@@ -364,6 +413,10 @@ Polling из браузера. В качестве `token` использует�
 ```
 
 `pos_x`, `pos_y` — центры карточек ПК в процентах схемы класса.
+`status` — итоговый статус, `manual_status` — ручная настройка администратора
+(`null` — автоматически по заявкам), `status_source` — `tickets` или `manual`.
+Поле `api_url` (адрес агента мониторинга) в публичном ответе отсутствует; его
+видит только администратор через `GET /api/admin/rooms/:id`.
 
 ### `GET /api/workstations/by-qr/:qr_token`
 
@@ -409,6 +462,8 @@ QR-код на мониторе может содержать:
 
 Если `ai_analysis_enabled = false`, форма заявки пропускает
 `POST /api/ai/analyze-ticket` и сразу отправляет обращение администратору.
+Сервер тоже проверяет настройку и возвращает `403 AI_DISABLED` — отключение ИИ
+нельзя обойти прямым запросом. Адрес `api_url` ПК в AI-запрос не передаётся.
 `map_refresh_seconds` задаёт период автообновления карты.
 
 ## ИИ-помощник
@@ -454,6 +509,8 @@ QR-код на мониторе может содержать:
 При недоступности AI-провайдера/таймауте 7 секунд:
 `503 AI_UNAVAILABLE`. Фронтенд предлагает отправить заявку без ИИ.
 Успешный ответ не оборачивается в `success`; ошибки — всегда в едином формате.
+Если в настройках выключен `ai_analysis_enabled`, эндпоинт возвращает
+`403 AI_DISABLED`.
 
 Ограничение: 30 запросов в минуту на пользователя (in-memory, один инстанс).
 При превышении — `429 RATE_LIMITED`.
@@ -502,8 +559,7 @@ QR-код на мониторе может содержать:
             "label": "PC-04",
             "pos_x": 90,
             "pos_y": 68,
-            "status": "broken",
-            "api_url": "http://192.168.10.14:9100"
+            "status": "broken"
           }
         ],
         "attachments": [
@@ -514,6 +570,19 @@ QR-код на мониторе может содержать:
             "file_name": "photo.png",
             "mime_type": "image/png",
             "size_bytes": 2048
+          }
+        ],
+        "events": [
+          {
+            "id": 1,
+            "type": "created",
+            "from_status": null,
+            "to_status": "new",
+            "comment": null,
+            "actor_id": 4,
+            "actor_name": "Демо Пользователь",
+            "actor_role": "student",
+            "created_at": "2026-12-14T19:27:00.000Z"
           }
         ]
       }
@@ -531,6 +600,9 @@ QR-код на мониторе может содержать:
 
 `meta` считается по всем доступным пользователю заявкам (до применения
 фильтров); `prevented` — число предотвращённых ИИ заявок.
+`events` — история создания и смены статусов; в ней же хранятся комментарии
+администратора. События возвращаются в `GET /api/tickets/:id` и в
+`GET /api/tickets`.
 
 ### `POST /api/tickets`
 
@@ -602,15 +674,39 @@ curl -X POST http://localhost:3000/api/tickets \
 Требует сессию. Своя заявка или админ. `404 TICKET_NOT_FOUND`,
 `403 FORBIDDEN` для чужой.
 
+### `GET /api/tickets/duplicates?room_id=1&workstation_ids=4,5`
+
+Требует сессию. Перед созданием новой заявки показывает уже открытые заявки на
+выбранные ПК. Возвращает только минимальные поля:
+
+```json
+{
+  "success": true,
+  "data": {
+    "duplicates": [
+      { "workstation_id": 4, "ticket_id": 5, "status": "new", "is_mine": false }
+    ]
+  }
+}
+```
+
+`is_mine` помогает отличить свою заявку. Предупреждение не блокирует создание
+новой заявки.
+
 ### `PATCH /api/tickets/:id`
 
 Только администратор.
 
 ```json
-{ "status": "in_progress" }
+{
+  "status": "in_progress",
+  "comment": "Проверяю кабель питания"
+}
 ```
 
-`status`: `new`, `in_progress`, `resolved`. Можно возвращать заявку в работу.
+`status`: `new`, `in_progress`, `resolved`. `comment` необязателен, до 1000
+символов; он сохраняется в истории заявки и виден автору. Решённую заявку можно
+снова перевести в `in_progress` кнопкой «Открыть снова».
 Ответ:
 
 ```json
@@ -632,9 +728,10 @@ curl -X POST http://localhost:3000/api/tickets \
 В одной операции пересчитываются `workstations.status` затронутых заявкой ПК и
 `rooms.status_color`:
 
-- ПК: любая открытая `critical`-заявка → `broken`; любая открытая →
-  `warning`; иначе `ok`.
+- ПК: если задан ручной `manual_status`, он сохраняется; иначе любая открытая
+  `critical`-заявка → `broken`; любая открытая → `warning`; иначе `ok`.
 - Аудитория: см. правило цветов выше.
+Смена статуса и комментарий попадают в `ticket.events` и в аудит.
 
 ### `DELETE /api/tickets/:id`
 
@@ -681,12 +778,14 @@ curl -X POST http://localhost:3000/api/tickets \
 {
   "status": "in_progress",
   "provider": "telegram",
-  "admin_messenger_id": "999888777"
+  "admin_messenger_id": "999888777",
+  "comment": "Проверяю кабель"
 }
 ```
 
 `status`: только `in_progress` или `resolved`. Сервер находит пользователя по
 `telegram_id`/`max_id` и проверяет роль `admin`.
+`comment` необязателен, до 1000 символов; попадает в историю заявки.
 
 Успех:
 
@@ -710,6 +809,9 @@ curl -X POST http://localhost:3000/api/tickets \
 `401 UNAUTHORIZED`, для студента/преподавателя — `403 FORBIDDEN`.
 
 ### Аудитории
+
+`GET /api/admin/rooms/:id` — полная аудитория для редактора, включая `api_url`
+ПК. Публичный `GET /api/rooms/:id` это поле не отдаёт.
 
 `POST /api/admin/rooms` — создать аудиторию:
 
@@ -746,16 +848,20 @@ curl -X POST http://localhost:3000/api/tickets \
   "label": "PC-13",
   "pos_x": 15,
   "pos_y": 35,
-  "status": "ok",
+  "manual_status": null,
   "api_url": "http://192.168.10.15:9100"
 }
 ```
 
 `PATCH /api/admin/workstations/:id` — частичное редактирование `label`,
-`pos_x`, `pos_y`, `status`, `api_url`. `DELETE /api/admin/workstations/:id` —
-удаление. ПК с заявками/статистикой удалить нельзя (`409 CONFLICT`).
+`pos_x`, `pos_y`, `manual_status`, `api_url`.
+`DELETE /api/admin/workstations/:id` — удаление. ПК с заявками/статистикой
+удалить нельзя (`409 CONFLICT`).
 `api_url` принимает `http(s)://...`, IP или `host:port`; `null`/пусто — сброс.
-Статус `warning`/`broken` сразу влияет на цвет аудитории.
+`manual_status`: `null` (автоматически по открытым заявкам), `ok`, `warning` или
+`broken`. Ручной статус не перезаписывается при создании и закрытии заявок. `status` в
+ответе — итоговый, `status_source` — `manual` или `tickets`; ручной
+`warning`/`broken` влияет на цвет аудитории.
 
 `PATCH /api/admin/workstations/positions` — пакетное сохранение расстановки и
 подписей ПК из режима drag’n’drop:
@@ -801,9 +907,57 @@ curl -X POST http://localhost:3000/api/tickets \
 
 ### Статистика
 
-`GET /api/admin/stats?days=14` (1–90 дней). Возвращает `totals` (заявки по
-статусам, предотвращённые, пользователи, аудитории, ПК, проблемные ПК),
-`by_room` и `period` — массив по дням `{ date, tickets, prevented }`.
+`GET /api/admin/stats?days=14&room_id=1`. `days` — 1–90 дней; `room_id` —
+необязательный фильтр аудитории. Возвращает `days`, `room_id`, `period_from`,
+`period_to`, `totals` (заявки по статусам, предотвращённые, активные
+пользователи, аудитории, ПК, проблемные ПК), `by_room` и `period` — массив по
+дням `{ date, tickets, prevented }`.
+
+Все счётчики заявок и предотвращённых обращений считаются по заявкам,
+созданным за период (включительно, даты в UTC). Статусы — текущие. При
+`room_id` `totals`, `by_room` и `period` ограничены этой аудиторией.
+`totals.users` — число уникальных авторов заявок/предотвращённых обращений за
+период.
+
+### Журнал действий
+
+`GET /api/admin/audit` — последние записи аудита. Параметры:
+
+- `limit` — 1–500, по умолчанию 100;
+- `action` — код действия (см. список ниже);
+- `actor_id` — ID сотрудника;
+- `from`, `to` — даты `YYYY-MM-DD`, включительно (UTC);
+- `query` — до 100 символов, поиск по ФИО, описанию, коду действия и типу
+  объекта.
+
+```json
+{
+  "success": true,
+  "data": {
+    "entries": [
+      {
+        "id": 14,
+        "actor_id": 1,
+        "actor_name": "Мария Орлова",
+        "actor_role": "admin",
+        "action": "user.role.update",
+        "entity_type": "user",
+        "entity_id": 3,
+        "summary": "Роль пользователя #3: студент → преподаватель",
+        "details": { "before": "student", "after": "teacher" },
+        "created_at": "2026-12-22T18:10:00.000Z"
+      }
+    ]
+  }
+}
+```
+
+Записываются действия: `settings.update`, `user.role.update`,
+`profile.delete`, `ticket.status.update`, `ticket.delete`, `room.create`,
+`room.update`, `room.delete`, `workstation.create`, `workstation.update`,
+`workstation.delete`, `workstation.layout.update`. В записи сохраняются ФИО и
+роль автора на момент действия, поэтому журнал не ломается после удаления
+профиля.
 
 ## Локальные загрузки
 
@@ -873,11 +1027,14 @@ curl -X POST http://localhost:3000/api/tickets \
 | `INVALID_API_KEY` | 401 | Неверный `X-Internal-Api-Key` |
 | `TOKEN_INVALID` / `TOKEN_EXPIRED` / `TOKEN_ALREADY_USED` | 400 | Ошибки auth-токена |
 | `PROVIDER_MISMATCH` | 400 | Токен выдан для другого мессенджера |
-| `FORBIDDEN` / `NOT_AN_ADMIN` | 403 | Недостаточно прав |
-| `ROOM_NOT_FOUND` / `WORKSTATION_NOT_FOUND` / `TICKET_NOT_FOUND` / `QR_NOT_FOUND` | 404 (или 400 для ПК) | Объект не найден / не относится к комнате |
+| `PROVIDER_ALREADY_LINKED` / `MESSENGER_ALREADY_LINKED` | 409 | Мессенджер уже привязан к профилю/другому пользователю |
+| `FORBIDDEN` / `NOT_AN_ADMIN` / `ORIGIN_MISMATCH` | 403 | Недостаточно прав / запрос с чужого источника |
+| `AI_DISABLED` | 403 | ИИ-анализ выключен в настройках |
+| `ROOM_NOT_FOUND` / `WORKSTATION_NOT_FOUND` / `TICKET_NOT_FOUND` / `QR_NOT_FOUND` / `NOT_FOUND` | 404 (или 400 для ПК) | Объект не найден / не относится к комнате |
+| `CONFLICT` | 409 | Конфликт данных, последний администратор, удаление связанных сущностей |
 | `FILE_TYPE_NOT_ALLOWED` / `UNSUPPORTED_MEDIA_TYPE` | 415 | Неверный формат |
 | `FILE_TOO_LARGE` | 413 | Превышен размер |
 | `TOO_MANY_FILES` | 400 | Превышено количество файлов |
 | `AI_UNAVAILABLE` | 503 | AI-провайдер недоступен/таймаут |
-| `RATE_LIMITED` | 429 | Слишком много AI-запросов |
+| `RATE_LIMITED` | 429 | Слишком много запросов (auth init, повторная отправка кода, AI, привязка) |
 | `CONFIG_ERROR` / `INTERNAL_ERROR` | 500 | Ошибка конфигурации/сервера |

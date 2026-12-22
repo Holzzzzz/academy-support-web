@@ -52,7 +52,9 @@ export type IconName =
   | "edit"
   | "chart"
   | "sun"
-  | "moon";
+  | "moon"
+  | "minus"
+  | "fit";
 
 interface IconProps extends SVGProps<SVGSVGElement> {
   name: IconName;
@@ -296,6 +298,8 @@ const STROKE_ICONS: Partial<Record<IconName, React.ReactNode>> = {
   moon: (
     <path d="M20.5 15.2A8.5 8.5 0 0 1 8.8 3.5 8.5 8.5 0 1 0 20.5 15.2Z" />
   ),
+  minus: <path d="M5 12h14" />,
+  fit: <path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" />,
 };
 
 export function Icon({ name, size = 20, strokeWidth = 1.8, ...props }: IconProps) {

@@ -1,5 +1,8 @@
 import type {
+  AdminAuditEntry,
+  AdminAuditFilters,
   AdminStats,
+  OpenTicketDuplicate,
   PreventedTicketRecord,
   RoomDetail,
   RoomInput,
@@ -33,6 +36,9 @@ export interface TicketListFilters {
   priority?: TicketPriority;
   search?: string;
 }
+
+/** Данные записи аудита без серверных id и даты. */
+export type NewAdminAuditEntry = Omit<AdminAuditEntry, "id" | "created_at">;
 
 export interface UserProfileUpdate {
   first_name: string;
@@ -70,6 +76,8 @@ export interface Repository {
     code: string;
     user_id: number | null;
     provider: "telegram" | "max";
+    purpose: "login" | "link";
+    link_user_id: number | null;
     status: "pending" | "confirmed";
     expires_at: string;
     created_at: string;
@@ -78,10 +86,14 @@ export interface Repository {
   confirmAuth(input: ConfirmAuthRecord): Promise<ConfirmAuthOutcome>;
   /** Делает старый pending-токен недействительным (повторная отправка кода). */
   invalidateAuthToken(token: string): Promise<void>;
+  /** Удаляет токены, срок жизни которых истёк раньше cutoff. */
+  deleteExpiredAuthTokens(cutoff: Date): Promise<number>;
 
   getUserById(id: number): Promise<User | null>;
   findUserByMessengerId(provider: "telegram" | "max", messengerId: string): Promise<User | null>;
   updateUserProfile(userId: number, input: UserProfileUpdate): Promise<User>;
+  /** Меняет только ФИО; используется администратором и безопасным онбордингом. */
+  updateUserNames(userId: number, firstName: string, lastName: string): Promise<User>;
   listUsers(): Promise<User[]>;
   updateUserRole(userId: number, role: UserRole): Promise<User>;
   /**
@@ -110,12 +122,29 @@ export interface Repository {
   findWorkstationByQrToken(qrToken: string): Promise<WorkstationQrLookup | null>;
   getSettings(): Promise<SystemSettings>;
   updateSettings(settings: SystemSettings): Promise<SystemSettings>;
-  getAdminStats(days: number): Promise<AdminStats>;
+  getAdminStats(days: number, roomId?: number | null): Promise<AdminStats>;
+  listAuditLogs(
+    limit?: number,
+    filters?: AdminAuditFilters,
+  ): Promise<AdminAuditEntry[]>;
+  recordAuditLog(input: NewAdminAuditEntry): Promise<AdminAuditEntry>;
 
   listTickets(filters: TicketListFilters): Promise<{ tickets: Ticket[]; meta: TicketStats }>;
   getTicket(ticketId: number): Promise<Ticket | null>;
   createTicket(input: CreateTicketRecord): Promise<Ticket>;
-  updateTicketStatus(ticketId: number, status: TicketStatus): Promise<TicketStatusUpdate>;
+  updateTicketStatus(
+    ticketId: number,
+    status: TicketStatus,
+    actor: User,
+    comment: string | null,
+  ): Promise<TicketStatusUpdate>;
   deleteTicket(ticketId: number): Promise<TicketDeleteResult>;
+  listOpenTicketDuplicates(
+    roomId: number,
+    workstationIds: number[],
+    currentUserId: number,
+  ): Promise<OpenTicketDuplicate[]>;
   recordPrevented(input: RecordPreventedInput): Promise<PreventedTicketRecord>;
+  /** URL всех вложений, на которые ссылается БД (для очистки сиротских файлов). */
+  listUploadedFileUrls(): Promise<string[]>;
 }

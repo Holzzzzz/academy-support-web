@@ -5,6 +5,7 @@ import { repository, storageKind } from "@/lib/server/db";
 import { isMockAuthEnabled } from "@/lib/server/env";
 import { requireAdmin } from "@/lib/server/session";
 import { mergeSettingsUpdate } from "@/lib/server/services/admin";
+import { writeAudit } from "@/lib/server/services/audit";
 import type { AdminSettingsData } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -33,11 +34,19 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    await requireAdmin(request);
+    const admin = await requireAdmin(request);
     const current = await repository.getSettings();
     const body = await readJsonObject(request);
     const updated = await repository.updateSettings(
       mergeSettingsUpdate(current, body),
+    );
+    await writeAudit(
+      admin,
+      "settings.update",
+      "settings",
+      null,
+      "Изменены настройки сервиса",
+      { changed: Object.keys(body), settings: updated },
     );
     return ok(updated, 200, { "Cache-Control": "no-store" });
   } catch (error) {

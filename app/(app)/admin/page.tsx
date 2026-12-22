@@ -22,6 +22,7 @@ const TABS: AdminTab[] = [
   "users",
   "settings",
   "stats",
+  "audit",
 ];
 
 export default async function AdminPage({ searchParams }: AdminPageProps) {

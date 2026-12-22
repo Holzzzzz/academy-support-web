@@ -254,15 +254,19 @@ export function AdminExperience({
     }
   };
 
-  const changeStatus = async (ticket: Ticket, nextStatus: TicketStatus) => {
-    if (updatingId !== null) return;
+  const changeStatus = async (
+    ticket: Ticket,
+    nextStatus: TicketStatus,
+    comment: string | null = null,
+  ): Promise<boolean> => {
+    if (updatingId !== null) return false;
     setUpdatingId(ticket.id);
     try {
       const result = await apiRequest<TicketStatusUpdate>(
         `/api/tickets/${ticket.id}`,
         {
           method: "PATCH",
-          body: JSON.stringify({ status: nextStatus }),
+          body: JSON.stringify({ status: nextStatus, comment }),
         },
       );
       setTickets((current) =>
@@ -274,6 +278,7 @@ export function AdminExperience({
         description: `Аудитория ${result.ticket.room.title}: ${roomColorLabel(result.room_status_color).toLowerCase()}.`,
         tone: nextStatus === "resolved" ? "success" : "info",
       });
+      return true;
     } catch (statusError) {
       toast({
         title: "Не удалось изменить статус",
@@ -283,6 +288,7 @@ export function AdminExperience({
             : "Попробуйте ещё раз.",
         tone: "error",
       });
+      return false;
     } finally {
       setUpdatingId(null);
     }
@@ -623,9 +629,11 @@ export function AdminExperience({
         admin
         updating={selectedTicket !== null && updatingId === selectedTicket.id}
         deleting={selectedTicket !== null && deletingId === selectedTicket.id}
-        onStatusChange={(nextStatus) => {
-          if (selectedTicket) void changeStatus(selectedTicket, nextStatus);
-        }}
+        onStatusChange={(nextStatus, comment) =>
+          selectedTicket
+            ? changeStatus(selectedTicket, nextStatus, comment)
+            : Promise.resolve(false)
+        }
         onDelete={() => {
           if (selectedTicket) void deleteTicket(selectedTicket);
         }}

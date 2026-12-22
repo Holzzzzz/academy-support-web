@@ -1,6 +1,7 @@
 import { ApiError } from "@/lib/server/errors";
 import { handleRouteError, ok } from "@/lib/server/http";
 import { repository } from "@/lib/server/db";
+import { publicWorkstation } from "@/lib/server/public-dto";
 
 export const runtime = "nodejs";
 
@@ -23,7 +24,14 @@ export async function GET(
     if (!found) {
       throw new ApiError(404, "QR_NOT_FOUND", "QR-код не распознан.");
     }
-    return ok(found, 200, { "Cache-Control": "no-store" });
+    return ok(
+      {
+        ...found,
+        workstation: publicWorkstation(found.workstation),
+      },
+      200,
+      { "Cache-Control": "no-store" },
+    );
   } catch (error) {
     return handleRouteError(error);
   }

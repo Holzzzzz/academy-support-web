@@ -3,6 +3,7 @@ import { handleRouteError, ok, readJsonObject } from "@/lib/server/http";
 import { repository } from "@/lib/server/db";
 import { requireAdmin } from "@/lib/server/session";
 import { parseWorkstationLayoutUpdates } from "@/lib/server/services/admin";
+import { writeAudit } from "@/lib/server/services/audit";
 
 export const runtime = "nodejs";
 
@@ -13,10 +14,18 @@ export const runtime = "nodejs";
  */
 export async function PATCH(request: NextRequest) {
   try {
-    await requireAdmin(request);
+    const admin = await requireAdmin(request);
     const body = await readJsonObject(request);
     const updates = parseWorkstationLayoutUpdates(body);
     const workstations = await repository.updateWorkstationLayout(updates);
+    await writeAudit(
+      admin,
+      "workstation.layout.update",
+      "workstation",
+      null,
+      `Сохранена расстановка ПК: ${updates.length}`,
+      { ids: updates.map((update) => update.id) },
+    );
     return ok({ workstations }, 200, { "Cache-Control": "no-store" });
   } catch (error) {
     return handleRouteError(error);

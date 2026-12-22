@@ -223,7 +223,7 @@ function parseStatus(value: unknown): WorkstationStatus {
   return enumField(value, WORKSTATION_STATUSES, "status");
 }
 
-function parseApiUrl(value: unknown): string | null {
+export function parseApiUrl(value: unknown): string | null {
   if (value === null || value === undefined) return null;
   if (typeof value !== "string") {
     throw badRequest("api_url должен быть строкой или null.");
@@ -259,8 +259,12 @@ export function parseWorkstationCreate(
     label: requiredText(body.label, "label", 40),
     pos_x: numberField(body.pos_x, "pos_x"),
     pos_y: numberField(body.pos_y, "pos_y"),
-    status:
-      body.status === undefined ? "ok" : parseStatus(body.status),
+    manual_status:
+      body.manual_status === undefined ||
+      body.manual_status === null ||
+      body.manual_status === ""
+        ? null
+        : parseStatus(body.manual_status),
     api_url: parseApiUrl(body.api_url),
   };
 }
@@ -273,7 +277,12 @@ export function mergeWorkstationUpdate(
   if (body.label !== undefined) next.label = requiredText(body.label, "label", 40);
   if (body.pos_x !== undefined) next.pos_x = numberField(body.pos_x, "pos_x");
   if (body.pos_y !== undefined) next.pos_y = numberField(body.pos_y, "pos_y");
-  if (body.status !== undefined) next.status = parseStatus(body.status);
+  if (body.manual_status !== undefined) {
+    next.manual_status =
+      body.manual_status === null || body.manual_status === ""
+        ? null
+        : parseStatus(body.manual_status);
+  }
   if (body.api_url !== undefined) next.api_url = parseApiUrl(body.api_url);
   return next;
 }

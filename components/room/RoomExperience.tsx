@@ -19,8 +19,10 @@ import { ApiClientError, apiRaw, apiRequest } from "@/lib/client/api";
 import { uploadTicket } from "@/lib/client/upload";
 import { useTicketFiles } from "@/lib/client/useTicketFiles";
 import { roomColorLabel } from "@/lib/domain/status";
+import { TICKET_STATUS_META } from "@/lib/ticket-ui";
 import type {
   AiAnalysis,
+  OpenTicketDuplicate,
   RoomDetail,
   RoomColor,
   SystemSettings,
@@ -86,6 +88,7 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
 
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [roomWide, setRoomWide] = useState(false);
+  const [duplicates, setDuplicates] = useState<OpenTicketDuplicate[]>([]);
   const [qrPickedLabel, setQrPickedLabel] = useState<string | null>(null);
   const initialAppliedRef = useRef(false);
 
@@ -107,6 +110,7 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
   const planRef = useRef<HTMLDivElement>(null);
   const analysisLockRef = useRef(false);
   const submitLockRef = useRef(false);
+  const duplicatesRequestRef = useRef(0);
 
   const loadRoom = useCallback(
     async (silent = false) => {
@@ -162,6 +166,37 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
       .then((settings) => setAiEnabled(settings.ai_analysis_enabled))
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    if (!room || roomWide || selectedIds.length === 0) {
+      setDuplicates([]);
+      return;
+    }
+    const requestId = duplicatesRequestRef.current + 1;
+    duplicatesRequestRef.current = requestId;
+    setDuplicates([]);
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({
+        room_id: String(room.id),
+        workstation_ids: selectedIds.join(","),
+      });
+      void apiRequest<{ duplicates: OpenTicketDuplicate[] }>(
+        `/api/tickets/duplicates?${params.toString()}`,
+        { cache: "no-store" },
+      )
+        .then((data) => {
+          if (duplicatesRequestRef.current === requestId) {
+            setDuplicates(data.duplicates);
+          }
+        })
+        .catch(() => {
+          if (duplicatesRequestRef.current === requestId) {
+            setDuplicates([]);
+          }
+        });
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [room, roomWide, selectedIds]);
 
   const planLocked =
     phase === "analyzing" ||
@@ -732,6 +767,36 @@ export function RoomExperience({ roomId, initialWorkstationId }: RoomExperienceP
                   <p role="alert" className="mt-2 text-[12px] text-red">
                     {selectionError}
                   </p>
+                )}
+                {duplicates.length > 0 && (
+                  <div
+                    className="mt-3 rounded-2xl border border-amber/25 bg-amber-soft/70 px-3.5 py-3 text-[12px] leading-5 text-amber"
+                    role="status"
+                  >
+                    <p className="flex items-center gap-1.5 font-semibold">
+                      <Icon name="alertTriangle" size={14} />
+                      На выбранных ПК уже есть открытые заявки
+                    </p>
+                    <ul className="mt-1.5 space-y-1">
+                      {duplicates.map((item) => {
+                        const label =
+                          room.workstations.find(
+                            (station) => station.id === item.workstation_id,
+                          )?.label ?? `ПК #${item.workstation_id}`;
+                        return (
+                          <li key={`${item.workstation_id}:${item.ticket_id}`}>
+                            {label}: заявка №{item.ticket_id}
+                            {item.is_mine ? " (ваша)" : ""} ·{" "}
+                            {TICKET_STATUS_META[item.status].label.toLowerCase()}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <p className="mt-1.5 text-[11px] text-amber/80">
+                      Можно описать новую проблему, но лучше сначала проверить
+                      уже открытую заявку.
+                    </p>
+                  </div>
                 )}
               </div>
 

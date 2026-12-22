@@ -5,6 +5,7 @@
  */
 
 export type Provider = "telegram" | "max";
+export type AuthPurpose = "login" | "link";
 export type UserRole = "student" | "teacher" | "admin";
 export type RoomColor = "green" | "yellow" | "red";
 export type RoomIcon = "code" | "terminal" | "network" | "cpu";
@@ -13,6 +14,7 @@ export type WorkstationStatus = "ok" | "warning" | "broken";
 export type TicketStatus = "new" | "in_progress" | "resolved";
 export type TicketPriority = "normal" | "critical";
 export type AttachmentType = "image" | "video";
+export type MapPalette = "status" | "brand";
 
 export interface SvgCoords {
   /** Координаты в процентах от ширины/высоты схемы (0–100). */
@@ -30,6 +32,8 @@ export interface User {
   group_name: string | null;
   telegram_id: string | null;
   max_id: string | null;
+  telegram_username: string | null;
+  max_username: string | null;
   username: string | null;
   created_at: string;
 }
@@ -44,6 +48,8 @@ export interface SessionUser {
   username: string | null;
   telegram_id: string | null;
   max_id: string | null;
+  telegram_username: string | null;
+  max_username: string | null;
   display_name: string;
   initials: string;
   is_profile_complete: boolean;
@@ -74,10 +80,13 @@ export interface Workstation {
   pos_x: number;
   pos_y: number;
   status: WorkstationStatus;
+  /** Ручной статус администратора; null — статус считается по открытым заявкам. */
+  manual_status: WorkstationStatus | null;
+  status_source: "tickets" | "manual";
   qr_token: string;
   specs: WorkstationSpecs;
   /** Статический адрес API/агента мониторинга; задаётся администратором. */
-  api_url: string | null;
+  api_url?: string | null;
 }
 
 export interface RoomSummary {
@@ -136,7 +145,7 @@ export interface WorkstationCreateInput {
   label: string;
   pos_x: number;
   pos_y: number;
-  status: WorkstationStatus;
+  manual_status: WorkstationStatus | null;
   api_url: string | null;
 }
 
@@ -144,7 +153,7 @@ export interface WorkstationUpdateInput {
   label?: string;
   pos_x?: number;
   pos_y?: number;
-  status?: WorkstationStatus;
+  manual_status?: WorkstationStatus | null;
   api_url?: string | null;
 }
 
@@ -179,7 +188,6 @@ export interface TicketWorkstation {
   pos_x: number;
   pos_y: number;
   status: WorkstationStatus;
-  api_url: string | null;
 }
 
 export interface Attachment {
@@ -211,6 +219,28 @@ export interface Ticket {
   };
   workstations: TicketWorkstation[];
   attachments: Attachment[];
+  events: TicketEvent[];
+}
+
+export type TicketEventType = "created" | "status_changed";
+
+export interface TicketEvent {
+  id: number;
+  type: TicketEventType;
+  from_status: TicketStatus | null;
+  to_status: TicketStatus | null;
+  comment: string | null;
+  actor_id: number | null;
+  actor_name: string;
+  actor_role: UserRole | "system";
+  created_at: string;
+}
+
+export interface OpenTicketDuplicate {
+  workstation_id: number;
+  ticket_id: number;
+  status: TicketStatus;
+  is_mine: boolean;
 }
 
 export interface TicketStats {
@@ -319,6 +349,9 @@ export interface AdminPeriodStat {
 
 export interface AdminStats {
   days: number;
+  room_id: number | null;
+  period_from: string;
+  period_to: string;
   totals: {
     tickets: number;
     new: number;
@@ -335,12 +368,58 @@ export interface AdminStats {
   period: AdminPeriodStat[];
 }
 
+export type AdminAuditAction =
+  | "settings.update"
+  | "user.role.update"
+  | "profile.delete"
+  | "ticket.status.update"
+  | "ticket.delete"
+  | "room.create"
+  | "room.update"
+  | "room.delete"
+  | "workstation.create"
+  | "workstation.update"
+  | "workstation.delete"
+  | "workstation.layout.update";
+
+export type AdminAuditEntityType =
+  | "settings"
+  | "user"
+  | "profile"
+  | "ticket"
+  | "room"
+  | "workstation";
+
+export interface AdminAuditEntry {
+  id: number;
+  actor_id: number | null;
+  actor_name: string;
+  actor_role: UserRole;
+  action: AdminAuditAction;
+  entity_type: AdminAuditEntityType;
+  entity_id: number | null;
+  summary: string;
+  details: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface AdminAuditFilters {
+  action?: AdminAuditAction;
+  actor_id?: number;
+  from?: string;
+  to?: string;
+  query?: string;
+}
+
 /** Внутреннее представление auth_token (используется только сервером). */
 export interface AuthTokenRecordBase {
   token: string;
   code: string;
   user_id: number | null;
   provider: Provider;
+  purpose: AuthPurpose;
+  /** Владелец токена при привязке второго мессенджера. */
+  link_user_id: number | null;
   status: "pending" | "confirmed";
   expires_at: string;
   created_at: string;
@@ -352,6 +431,7 @@ export interface AuthInitData {
   token: string;
   code: string;
   provider: Provider;
+  purpose: AuthPurpose;
   expires_at: string;
   expires_in: number;
   deep_link: string | null;
@@ -374,6 +454,8 @@ export type ApiErrorCode =
   | "TOKEN_EXPIRED"
   | "TOKEN_ALREADY_USED"
   | "PROVIDER_MISMATCH"
+  | "PROVIDER_ALREADY_LINKED"
+  | "MESSENGER_ALREADY_LINKED"
   | "ROOM_NOT_FOUND"
   | "WORKSTATION_NOT_FOUND"
   | "QR_NOT_FOUND"
@@ -384,6 +466,8 @@ export type ApiErrorCode =
   | "FILE_TOO_LARGE"
   | "TOO_MANY_FILES"
   | "AI_UNAVAILABLE"
+  | "AI_DISABLED"
   | "RATE_LIMITED"
+  | "ORIGIN_MISMATCH"
   | "CONFIG_ERROR"
   | "INTERNAL_ERROR";

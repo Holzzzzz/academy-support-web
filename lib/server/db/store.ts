@@ -8,8 +8,8 @@ import { buildSeedDatabase } from "@/lib/server/db/seed";
 import { deriveWorkstationStatus, isTicketOpen } from "@/lib/domain/status";
 import type { MockDatabase } from "@/lib/server/db/types";
 
-const CURRENT_SCHEMA_VERSION = 3;
-const CURRENT_SEED_VERSION = 7;
+const CURRENT_SCHEMA_VERSION = 4;
+const CURRENT_SEED_VERSION = 8;
 
 function remapWorkstationIds(
   ids: number[],
@@ -42,8 +42,107 @@ function applyDerivedStatuses(
   }
   return workstations.map((station) => ({
     ...station,
-    status: deriveWorkstationStatus(priorities.get(station.id) ?? []),
+    status:
+      station.manual_status ??
+      deriveWorkstationStatus(priorities.get(station.id) ?? []),
   }));
+}
+
+/**
+ * Приводит старую локальную БД к актуальной форме:
+ * добавляет историю заявок, аудит, ручные статусы и username мессенджеров.
+ */
+function ensureDatabaseShape(db: MockDatabase): boolean {
+  let changed = false;
+
+  for (const user of db.users) {
+    if (user.telegram_username === undefined) {
+      user.telegram_username = user.telegram_id ? user.username : null;
+      changed = true;
+    }
+    if (user.max_username === undefined) {
+      user.max_username = user.max_id ? user.username : null;
+      changed = true;
+    }
+  }
+
+  for (const token of db.auth_tokens) {
+    if (token.purpose === undefined) {
+      token.purpose = "login";
+      changed = true;
+    }
+    if (token.link_user_id === undefined) {
+      token.link_user_id = null;
+      changed = true;
+    }
+  }
+
+  for (const station of db.workstations) {
+    if (station.manual_status === undefined) {
+      station.manual_status = null;
+      changed = true;
+    }
+  }
+
+  if (!Array.isArray(db.ticket_events)) {
+    db.ticket_events = [];
+    changed = true;
+  }
+  if (!Array.isArray(db.audit_logs)) {
+    db.audit_logs = [];
+    changed = true;
+  }
+
+  let nextEventId =
+    Math.max(0, ...db.ticket_events.map((event) => event.id)) + 1;
+  for (const ticket of db.tickets) {
+    if (db.ticket_events.some((event) => event.ticket_id === ticket.id)) {
+      continue;
+    }
+    const author = db.users.find((user) => user.id === ticket.author_id);
+    const authorName =
+      `${author?.first_name ?? ""} ${author?.last_name ?? ""}`.trim() ||
+      author?.username ||
+      "Удалённый пользователь";
+    db.ticket_events.push({
+      id: nextEventId++,
+      ticket_id: ticket.id,
+      type: "created",
+      from_status: null,
+      to_status: "new",
+      comment: null,
+      actor_id: author?.id ?? null,
+      actor_name: authorName,
+      actor_role: author?.role ?? "student",
+      created_at: ticket.created_at,
+    });
+    if (ticket.status !== "new") {
+      db.ticket_events.push({
+        id: nextEventId++,
+        ticket_id: ticket.id,
+        type: "status_changed",
+        from_status: "new",
+        to_status: ticket.status,
+        comment: null,
+        actor_id: null,
+        actor_name: "Система",
+        actor_role: "system",
+        created_at: ticket.updated_at,
+      });
+    }
+    changed = true;
+  }
+
+  if (db.schema_version !== CURRENT_SCHEMA_VERSION) {
+    db.schema_version = CURRENT_SCHEMA_VERSION;
+    changed = true;
+  }
+  if (db.seed_version !== CURRENT_SEED_VERSION) {
+    db.seed_version = CURRENT_SEED_VERSION;
+    changed = true;
+  }
+
+  return changed;
 }
 
 interface StoreState {
@@ -177,13 +276,16 @@ async function ensureLoaded(): Promise<MockDatabase> {
         rooms: seed.rooms,
         workstations: applyDerivedStatuses(existingTickets, seed.workstations),
         tickets: existingTickets,
+        ticket_events: [],
         attachments: parsed.attachments!,
         prevented_tickets: preventedTickets,
-        settings: schema === 1 ? seed.settings : parsed.settings!,
+        settings: schema === 1 ? seed.settings : (parsed.settings ?? seed.settings),
+        audit_logs: [],
       };
+      ensureDatabaseShape(data);
       await persist(data, filePath);
     } else if (
-      (schema !== 2 && schema !== 3) ||
+      (schema !== 2 && schema !== 3 && schema !== 4) ||
       !hasSeededShape
     ) {
       throw new Error(
@@ -231,6 +333,7 @@ async function ensureLoaded(): Promise<MockDatabase> {
         data.seed_version = CURRENT_SEED_VERSION;
         changed = true;
       }
+      if (ensureDatabaseShape(data)) changed = true;
       if (changed) await persist(data, filePath);
     }
   } else {

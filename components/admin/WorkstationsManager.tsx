@@ -33,7 +33,7 @@ interface StationForm {
   label: string;
   pos_x: string;
   pos_y: string;
-  status: WorkstationStatus;
+  manual_status: WorkstationStatus | null;
   api_url: string;
 }
 
@@ -43,14 +43,14 @@ function formFor(station: Workstation | null): StationForm {
         label: station.label,
         pos_x: String(station.pos_x),
         pos_y: String(station.pos_y),
-        status: station.status,
+        manual_status: station.manual_status,
         api_url: station.api_url ?? "",
       }
     : {
         label: "",
         pos_x: "50",
         pos_y: "50",
-        status: "ok",
+        manual_status: null,
         api_url: "",
       };
 }
@@ -92,7 +92,7 @@ function StationEditorModal({
         label: form.label.trim(),
         pos_x: Number(form.pos_x),
         pos_y: Number(form.pos_y),
-        status: form.status,
+        manual_status: form.manual_status,
         api_url: form.api_url.trim() || null,
       };
       if (station) {
@@ -106,7 +106,7 @@ function StationEditorModal({
           label: common.label ?? "",
           pos_x: common.pos_x ?? 50,
           pos_y: common.pos_y ?? 50,
-          status: common.status ?? "ok",
+          manual_status: common.manual_status ?? null,
           api_url: common.api_url ?? null,
         };
         await apiRequest<Workstation>("/api/admin/workstations", {
@@ -184,18 +184,27 @@ function StationEditorModal({
             </label>
             <select
               id="station-status"
-              value={form.status}
+              value={form.manual_status ?? "auto"}
               onChange={(event) =>
-                update("status", event.target.value as WorkstationStatus)
+                update(
+                  "manual_status",
+                  event.target.value === "auto"
+                    ? null
+                    : (event.target.value as WorkstationStatus),
+                )
               }
               className="field-input select-field"
             >
+              <option value="auto">Авто — по открытым заявкам</option>
               {Object.entries(STATUS_META).map(([value, meta]) => (
                 <option key={value} value={value}>
                   {meta.label}
                 </option>
               ))}
             </select>
+            <p className="mt-1.5 text-[11px] leading-5 text-muted">
+              Ручной статус сохраняется, пока его не сбросят на «Авто».
+            </p>
           </div>
           <div>
             <span className="field-label">Координаты на плане, %</span>
@@ -237,8 +246,8 @@ function StationEditorModal({
               className="field-input font-mono text-[12px]"
             />
             <p className="mt-1.5 text-[11px] leading-5 text-muted">
-              Используется модулем мониторинга и ИИ-помощником. Поддерживается URL,
-              IP или host:port.
+              Будет использоваться модулем мониторинга. Обычным пользователям
+              и ИИ-запросам адрес не передаётся. URL, IP или host:port.
             </p>
           </div>
         </div>
@@ -304,7 +313,7 @@ export function WorkstationsManager() {
   const loadRoom = useCallback(async (roomId: number) => {
     setLoadingRoom(true);
     try {
-      const data = await apiRequest<RoomDetail>(`/api/rooms/${roomId}`, {
+      const data = await apiRequest<RoomDetail>(`/api/admin/rooms/${roomId}`, {
         cache: "no-store",
       });
       setRoom(data);
@@ -477,6 +486,9 @@ export function WorkstationsManager() {
                           <span className={cn("size-1.5 rounded-full", meta.dot)} />
                           {meta.label}
                         </span>
+                        {station.status_source === "manual" && (
+                          <span className="mt-1 block text-[10px] text-muted">вручную</span>
+                        )}
                       </td>
                       <td className="px-4 py-3 font-mono text-[11px] text-muted">
                         {station.pos_x}; {station.pos_y}

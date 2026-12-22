@@ -54,6 +54,8 @@ export function isAdminMessenger(provider: Provider, messengerId: string): boole
 export interface InitAuthOptions {
   /** Токен, который заменяется при повторной отправке кода. */
   replaceToken?: unknown;
+  /** Для тестов: фиксированное время вместо текущего. */
+  now?: Date;
 }
 
 export async function initAuth(
@@ -64,7 +66,7 @@ export async function initAuth(
   if (!provider) {
     throw badRequest("Укажите provider: telegram или max.");
   }
-  const now = new Date();
+  const now = options.now ?? new Date();
 
   let replaceToken: string | null = null;
   if (options.replaceToken !== undefined && options.replaceToken !== null) {
@@ -79,6 +81,9 @@ export async function initAuth(
   if (replaceToken) {
     const previous = await repository.getAuthTokenByToken(replaceToken);
     if (previous) {
+      if (previous.purpose !== "login") {
+        throw new ApiError(400, "TOKEN_INVALID", "Токен не относится к входу.");
+      }
       if (previous.provider !== provider) {
         throw new ApiError(
           400,
@@ -108,6 +113,8 @@ export async function initAuth(
   const created = await repository.createAuthToken({
     token,
     provider,
+    purpose: "login",
+    link_user_id: null,
     expires_at: expiresAt.toISOString(),
     created_at: now.toISOString(),
     now,
@@ -115,6 +122,46 @@ export async function initAuth(
   return {
     token: created.token,
     code: created.code,
+    provider: created.provider,
+    purpose: "login",
+    expires_at: created.expires_at,
+    expires_in: AUTH_TOKEN_TTL_SECONDS,
+    deep_link: buildDeepLink(created.provider, created.token),
+    mock_auth_enabled: isMockAuthEnabled(),
+  };
+}
+
+/** Создаёт токен для привязки второго мессенджера к уже вошедшему пользователю. */
+export async function initLinkAuth(
+  user: User,
+  providerInput: unknown,
+): Promise<AuthInitData> {
+  const provider = parseProvider(providerInput);
+  if (!provider) {
+    throw badRequest("Укажите provider: telegram или max.");
+  }
+  if (provider === "telegram" && user.telegram_id) {
+    throw new ApiError(409, "PROVIDER_ALREADY_LINKED", "Telegram уже привязан к профилю.");
+  }
+  if (provider === "max" && user.max_id) {
+    throw new ApiError(409, "PROVIDER_ALREADY_LINKED", "Max уже привязан к профилю.");
+  }
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + AUTH_TOKEN_TTL_SECONDS * 1000);
+  const token = randomUUID();
+  const created = await repository.createAuthToken({
+    token,
+    provider,
+    purpose: "link",
+    link_user_id: user.id,
+    expires_at: expiresAt.toISOString(),
+    created_at: now.toISOString(),
+    now,
+  });
+  return {
+    token: created.token,
+    code: created.code,
+    purpose: "link",
     provider: created.provider,
     expires_at: created.expires_at,
     expires_in: AUTH_TOKEN_TTL_SECONDS,
@@ -191,6 +238,9 @@ export async function getAuthStatus(tokenInput: unknown): Promise<{
   if (!record) {
     throw new ApiError(400, "TOKEN_INVALID", "Токен авторизации не найден.");
   }
+  if (record.purpose !== "login") {
+    throw new ApiError(400, "TOKEN_INVALID", "Токен не относится к входу.");
+  }
   const now = Date.now();
   if (record.status === "confirmed") {
     if (
@@ -204,6 +254,45 @@ export async function getAuthStatus(tokenInput: unknown): Promise<{
       throw new ApiError(500, "INTERNAL_ERROR", "Токен подтверждён без пользователя.");
     }
     const user = await repository.getUserById(record.user_id);
+    if (!user) {
+      throw new ApiError(404, "NOT_FOUND", "Пользователь не найден.");
+    }
+    return { data: { status: "confirmed", user: toSessionUser(user) }, user };
+  }
+  if (new Date(record.expires_at).getTime() <= now) {
+    return { data: { status: "expired" }, user: null };
+  }
+  return { data: { status: "pending" }, user: null };
+}
+
+export async function getLinkAuthStatus(
+  tokenInput: unknown,
+  userId: number,
+): Promise<{
+  data: AuthStatusData;
+  user: User | null;
+}> {
+  if (typeof tokenInput !== "string" || !tokenInput.trim()) {
+    throw badRequest("Укажите token.");
+  }
+  const record = await repository.getAuthTokenByToken(tokenInput.trim());
+  if (
+    !record ||
+    record.purpose !== "link" ||
+    record.link_user_id !== userId
+  ) {
+    throw new ApiError(400, "TOKEN_INVALID", "Токен привязки не найден.");
+  }
+  const now = Date.now();
+  if (record.status === "confirmed") {
+    if (
+      now >
+      new Date(record.expires_at).getTime() +
+        AUTH_CONFIRMED_SESSION_GRACE_SECONDS * 1000
+    ) {
+      return { data: { status: "expired" }, user: null };
+    }
+    const user = await repository.getUserById(userId);
     if (!user) {
       throw new ApiError(404, "NOT_FOUND", "Пользователь не найден.");
     }

@@ -15,19 +15,24 @@ import type {
   MockDatabase,
   StoredRoom,
   StoredTicket,
+  StoredTicketEvent,
   StoredWorkstation,
 } from "@/lib/server/db/types";
 import type {
+  NewAdminAuditEntry,
   Repository,
   TicketListFilters,
   UserProfileUpdate,
 } from "@/lib/server/db/repository";
 import { readDb, writeDb } from "@/lib/server/db/store";
 import type {
+  AdminAuditEntry,
+  AdminAuditFilters,
   AdminPeriodStat,
   AdminRoomStat,
   AdminStats,
   Attachment,
+  OpenTicketDuplicate,
   PreventedTicketRecord,
   RoomDetail,
   RoomInput,
@@ -35,6 +40,7 @@ import type {
   SystemSettings,
   Ticket,
   TicketDeleteResult,
+  TicketEvent,
   TicketPriority,
   TicketStats,
   TicketStatus,
@@ -70,10 +76,31 @@ function buildWorkstation(record: StoredWorkstation): Workstation {
     pos_x: record.pos_x,
     pos_y: record.pos_y,
     status: record.status,
+    manual_status: record.manual_status,
+    status_source: record.manual_status ? "manual" : "tickets",
     qr_token: record.qr_token,
     api_url: record.api_url,
     specs: structuredClone(record.specs),
   };
+}
+
+function buildTicketEvent(record: StoredTicketEvent): TicketEvent {
+  return {
+    id: record.id,
+    type: record.type,
+    from_status: record.from_status,
+    to_status: record.to_status,
+    comment: record.comment,
+    actor_id: record.actor_id,
+    actor_name: record.actor_name,
+    actor_role: record.actor_role,
+    created_at: record.created_at,
+  };
+}
+
+function userDisplayName(user: User | undefined): string {
+  if (!user) return "Удалённый пользователь";
+  return `${user.first_name} ${user.last_name}`.trim() || user.username || "Пользователь";
 }
 
 function buildRoomSummary(db: MockDatabase, room: StoredRoom): RoomSummary {
@@ -132,7 +159,6 @@ function buildTicket(db: MockDatabase, stored: StoredTicket): Ticket {
       pos_x: station.pos_x,
       pos_y: station.pos_y,
       status: station.status,
-      api_url: station.api_url,
     }));
 
   return {
@@ -174,6 +200,15 @@ function buildTicket(db: MockDatabase, stored: StoredTicket): Ticket {
       .filter((attachment) => attachment.ticket_id === stored.id)
       .sort((a, b) => a.id - b.id)
       .map(buildAttachment),
+    events: db.ticket_events
+      .filter((event) => event.ticket_id === stored.id)
+      .slice()
+      .sort(
+        (a, b) =>
+          new Date(a.created_at).getTime() - new Date(b.created_at).getTime() ||
+          a.id - b.id,
+      )
+      .map(buildTicketEvent),
   };
 }
 
@@ -213,7 +248,9 @@ function recomputeWorkstationStatuses(
   }
   for (const station of db.workstations) {
     if (!ids.has(station.id)) continue;
-    station.status = deriveWorkstationStatus(priorities.get(station.id) ?? []);
+    station.status =
+      station.manual_status ??
+      deriveWorkstationStatus(priorities.get(station.id) ?? []);
   }
 }
 
@@ -315,6 +352,8 @@ export class MockRepository implements Repository {
         code,
         user_id: null,
         provider: input.provider,
+        purpose: input.purpose,
+        link_user_id: input.link_user_id,
         status: "pending",
         expires_at: input.expires_at,
         created_at: input.created_at,
@@ -336,6 +375,16 @@ export class MockRepository implements Repository {
     });
   }
 
+  async deleteExpiredAuthTokens(cutoff: Date): Promise<number> {
+    return writeDb((db) => {
+      const before = db.auth_tokens.length;
+      db.auth_tokens = db.auth_tokens.filter(
+        (record) => new Date(record.expires_at).getTime() > cutoff.getTime(),
+      );
+      return before - db.auth_tokens.length;
+    });
+  }
+
   async getAuthTokenByToken(token: string) {
     return readDb((db) => {
       const record = db.auth_tokens.find((item) => item.token === token);
@@ -345,6 +394,8 @@ export class MockRepository implements Repository {
         code: record.code,
         user_id: record.user_id,
         provider: record.provider,
+        purpose: record.purpose,
+        link_user_id: record.link_user_id,
         status: record.status,
         expires_at: record.expires_at,
         created_at: record.created_at,
@@ -380,6 +431,50 @@ export class MockRepository implements Repository {
         throw new ApiError(400, "PROVIDER_MISMATCH", "Токен выдан для другого мессенджера.");
       }
 
+      if (record.purpose === "link") {
+        if (record.link_user_id === null) {
+          throw new ApiError(400, "TOKEN_INVALID", "Токен привязки повреждён.");
+        }
+        const target = db.users.find((item) => item.id === record.link_user_id);
+        if (!target) {
+          throw new ApiError(404, "NOT_FOUND", "Пользователь для привязки не найден.");
+        }
+        const existing = db.users.find((user) =>
+          input.provider === "telegram"
+            ? user.telegram_id === input.messenger_user_id
+            : user.max_id === input.messenger_user_id,
+        );
+        if (existing && existing.id !== target.id) {
+          throw new ApiError(
+            409,
+            "MESSENGER_ALREADY_LINKED",
+            "Этот мессенджер уже привязан к другому пользователю.",
+          );
+        }
+        const currentProviderId =
+          input.provider === "telegram" ? target.telegram_id : target.max_id;
+        if (currentProviderId && currentProviderId !== input.messenger_user_id) {
+          throw new ApiError(
+            409,
+            "PROVIDER_ALREADY_LINKED",
+            "К этому профилю уже привязан другой аккаунт этого мессенджера.",
+          );
+        }
+        if (!currentProviderId) {
+          if (input.provider === "telegram") {
+            target.telegram_id = input.messenger_user_id;
+            target.telegram_username = input.username;
+          } else {
+            target.max_id = input.messenger_user_id;
+            target.max_username = input.username;
+          }
+        }
+        record.status = "confirmed";
+        record.user_id = target.id;
+        record.confirmed_at = input.now.toISOString();
+        return { user: structuredClone(target), is_new_user: false };
+      }
+
       const existing = db.users.find((user) =>
         input.provider === "telegram"
           ? user.telegram_id === input.messenger_user_id
@@ -390,6 +485,11 @@ export class MockRepository implements Repository {
 
       if (existing) {
         user = existing;
+        if (input.provider === "telegram") {
+          user.telegram_username = input.username ?? user.telegram_username;
+        } else {
+          user.max_username = input.username ?? user.max_username;
+        }
         if (!user.username && input.username) user.username = input.username;
       } else {
         isNewUser = true;
@@ -401,6 +501,8 @@ export class MockRepository implements Repository {
           group_name: null,
           telegram_id: input.provider === "telegram" ? input.messenger_user_id : null,
           max_id: input.provider === "max" ? input.messenger_user_id : null,
+          telegram_username: input.provider === "telegram" ? input.username : null,
+          max_username: input.provider === "max" ? input.username : null,
           username: input.username,
           created_at: input.now.toISOString(),
         };
@@ -444,6 +546,20 @@ export class MockRepository implements Repository {
       user.last_name = input.last_name;
       user.role = input.role;
       user.group_name = input.group_name;
+      return structuredClone(user);
+    });
+  }
+
+  async updateUserNames(
+    userId: number,
+    firstName: string,
+    lastName: string,
+  ): Promise<User> {
+    return writeDb((db) => {
+      const user = db.users.find((item) => item.id === userId);
+      if (!user) throw new ApiError(404, "NOT_FOUND", "Пользователь не найден.");
+      user.first_name = firstName;
+      user.last_name = lastName;
       return structuredClone(user);
     });
   }
@@ -503,17 +619,22 @@ export class MockRepository implements Repository {
         (record) => record.author_id === userId,
       ).length;
       const deletedAuthTokens = db.auth_tokens.filter(
-        (record) => record.user_id === userId,
+        (record) => record.user_id === userId || record.link_user_id === userId,
       ).length;
 
       db.tickets = db.tickets.filter((ticket) => ticket.author_id !== userId);
+      db.ticket_events = db.ticket_events.filter(
+        (event) => !ticketIds.has(event.ticket_id),
+      );
       db.attachments = db.attachments.filter(
         (attachment) => !ticketIds.has(attachment.ticket_id),
       );
       db.prevented_tickets = db.prevented_tickets.filter(
         (record) => record.author_id !== userId,
       );
-      db.auth_tokens = db.auth_tokens.filter((record) => record.user_id !== userId);
+      db.auth_tokens = db.auth_tokens.filter(
+        (record) => record.user_id !== userId && record.link_user_id !== userId,
+      );
       db.users = db.users.filter((item) => item.id !== userId);
       recomputeWorkstationStatuses(db, affectedWorkstations);
 
@@ -640,7 +761,8 @@ export class MockRepository implements Repository {
         label: input.label,
         pos_x: input.pos_x,
         pos_y: input.pos_y,
-        status: input.status,
+        status: input.manual_status ?? "ok",
+        manual_status: input.manual_status,
         qr_token: nextQrToken(db),
         api_url: input.api_url,
         specs: specsForRoom(room),
@@ -667,8 +789,9 @@ export class MockRepository implements Repository {
       }
       if (input.pos_x !== undefined) station.pos_x = input.pos_x;
       if (input.pos_y !== undefined) station.pos_y = input.pos_y;
-      if (input.status !== undefined) station.status = input.status;
+      if (input.manual_status !== undefined) station.manual_status = input.manual_status;
       if (input.api_url !== undefined) station.api_url = input.api_url;
+      recomputeWorkstationStatuses(db, [station.id]);
       station.updated_at = new Date().toISOString();
       return buildWorkstation(station);
     });
@@ -698,7 +821,8 @@ export class MockRepository implements Repository {
     });
   }
 
-  async deleteWorkstation(workstationId: number): Promise<{ id: number }> {    return writeDb((db) => {
+  async deleteWorkstation(workstationId: number): Promise<{ id: number }> {
+    return writeDb((db) => {
       const station = db.workstations.find((item) => item.id === workstationId);
       if (!station) {
         throw new ApiError(404, "WORKSTATION_NOT_FOUND", "Компьютер не найден.");
@@ -750,28 +874,115 @@ export class MockRepository implements Repository {
     });
   }
 
-  async getAdminStats(days: number): Promise<AdminStats> {
+  async listAuditLogs(
+    limit = 100,
+    filters: AdminAuditFilters = {},
+  ): Promise<AdminAuditEntry[]> {
+    return readDb((db) => {
+      const safeLimit = Math.min(500, Math.max(1, Math.floor(limit)));
+      const query = filters.query?.trim().toLocaleLowerCase("ru") ?? "";
+      return db.audit_logs
+        .filter((entry) => {
+          if (filters.action && entry.action !== filters.action) return false;
+          if (
+            filters.actor_id !== undefined &&
+            entry.actor_id !== filters.actor_id
+          ) {
+            return false;
+          }
+          const day = entry.created_at.slice(0, 10);
+          if (filters.from && day < filters.from) return false;
+          if (filters.to && day > filters.to) return false;
+          if (query) {
+            const haystack = `${entry.actor_name} ${entry.summary} ${entry.action} ${entry.entity_type}`.toLocaleLowerCase(
+              "ru",
+            );
+            if (!haystack.includes(query)) return false;
+          }
+          return true;
+        })
+        .slice()
+        .sort(
+          (a, b) =>
+            new Date(b.created_at).getTime() - new Date(a.created_at).getTime() ||
+            b.id - a.id,
+        )
+        .slice(0, safeLimit)
+        .map((entry) => structuredClone(entry));
+    });
+  }
+
+  async recordAuditLog(input: NewAdminAuditEntry): Promise<AdminAuditEntry> {
+    return writeDb((db) => {
+      const entry: AdminAuditEntry = {
+        id: Math.max(0, ...db.audit_logs.map((item) => item.id)) + 1,
+        ...input,
+        created_at: new Date().toISOString(),
+      };
+      db.audit_logs.push(entry);
+      return structuredClone(entry);
+    });
+  }
+
+  async listUploadedFileUrls(): Promise<string[]> {
+    return readDb((db) => db.attachments.map((attachment) => attachment.file_url));
+  }
+
+  async getAdminStats(
+    days: number,
+    roomId?: number | null,
+  ): Promise<AdminStats> {
     return readDb((db) => {
       const safeDays = Math.min(90, Math.max(1, Math.floor(days)));
-      const totalTickets = db.tickets.length;
-      const newTickets = db.tickets.filter((ticket) => ticket.status === "new").length;
-      const inProgress = db.tickets.filter(
-        (ticket) => ticket.status === "in_progress",
-      ).length;
-      const resolved = db.tickets.filter(
-        (ticket) => ticket.status === "resolved",
-      ).length;
-      const openCount = db.tickets.filter((ticket) => isTicketOpen(ticket.status)).length;
-      const problemWorkstations = db.workstations.filter(
-        (station) => station.status !== "ok",
-      ).length;
+      const selectedRoomId = roomId ?? null;
+      if (
+        selectedRoomId !== null &&
+        !db.rooms.some((room) => room.id === selectedRoomId)
+      ) {
+        throw new ApiError(404, "ROOM_NOT_FOUND", "Аудитория не найдена.");
+      }
 
-      const byRoom: AdminRoomStat[] = db.rooms
+      const now = Date.now();
+      const periodTo = new Date(now).toISOString().slice(0, 10);
+      const periodFrom = new Date(now - (safeDays - 1) * 86400000)
+        .toISOString()
+        .slice(0, 10);
+      const inPeriod = (iso: string) => {
+        const day = iso.slice(0, 10);
+        return day >= periodFrom && day <= periodTo;
+      };
+
+      const scopedTickets = db.tickets.filter(
+        (ticket) =>
+          (selectedRoomId === null || ticket.room_id === selectedRoomId) &&
+          inPeriod(ticket.created_at),
+      );
+      const scopedPrevented = db.prevented_tickets.filter(
+        (record) =>
+          (selectedRoomId === null || record.room_id === selectedRoomId) &&
+          inPeriod(record.created_at),
+      );
+      const scopedRooms =
+        selectedRoomId === null
+          ? db.rooms
+          : db.rooms.filter((room) => room.id === selectedRoomId);
+      const scopedWorkstations = db.workstations.filter(
+        (station) =>
+          selectedRoomId === null || station.room_id === selectedRoomId,
+      );
+      const activeUsers = new Set<number>();
+      for (const ticket of scopedTickets) activeUsers.add(ticket.author_id);
+      for (const record of scopedPrevented) activeUsers.add(record.author_id);
+
+      const byRoom: AdminRoomStat[] = scopedRooms
         .slice()
         .sort((a, b) => a.floor - b.floor || a.number.localeCompare(b.number, "ru"))
         .map((room) => {
-          const roomTickets = db.tickets.filter((ticket) => ticket.room_id === room.id);
+          const roomTickets = scopedTickets.filter(
+            (ticket) => ticket.room_id === room.id,
+          );
           const summary = buildRoomSummary(db, room);
+          const roomStations = workstationsForRoom(db, room.id);
           return {
             room_id: room.id,
             number: room.number,
@@ -783,29 +994,28 @@ export class MockRepository implements Repository {
             resolved_tickets: roomTickets.filter(
               (ticket) => ticket.status === "resolved",
             ).length,
-            prevented: db.prevented_tickets.filter((record) => record.room_id === room.id)
+            prevented: scopedPrevented.filter((record) => record.room_id === room.id)
               .length,
-            problem_workstations: workstationsForRoom(db, room.id).filter(
+            problem_workstations: roomStations.filter(
               (station) => station.status !== "ok",
             ).length,
-            total_workstations: workstationsForRoom(db, room.id).length,
+            total_workstations: roomStations.length,
           };
         });
 
       const period: AdminPeriodStat[] = [];
-      const today = Date.now();
       const ticketsByDay = new Map<string, number>();
       const preventedByDay = new Map<string, number>();
-      for (const ticket of db.tickets) {
+      for (const ticket of scopedTickets) {
         const key = ticket.created_at.slice(0, 10);
         ticketsByDay.set(key, (ticketsByDay.get(key) ?? 0) + 1);
       }
-      for (const record of db.prevented_tickets) {
+      for (const record of scopedPrevented) {
         const key = record.created_at.slice(0, 10);
         preventedByDay.set(key, (preventedByDay.get(key) ?? 0) + 1);
       }
       for (let offset = safeDays - 1; offset >= 0; offset -= 1) {
-        const date = new Date(today - offset * 86400000).toISOString().slice(0, 10);
+        const date = new Date(now - offset * 86400000).toISOString().slice(0, 10);
         period.push({
           date,
           tickets: ticketsByDay.get(date) ?? 0,
@@ -815,17 +1025,28 @@ export class MockRepository implements Repository {
 
       return {
         days: safeDays,
+        room_id: selectedRoomId,
+        period_from: periodFrom,
+        period_to: periodTo,
         totals: {
-          tickets: totalTickets,
-          new: newTickets,
-          in_progress: inProgress,
-          resolved,
-          prevented: db.prevented_tickets.length,
-          users: db.users.length,
-          rooms: db.rooms.length,
-          workstations: db.workstations.length,
-          problem_workstations: problemWorkstations,
-          open_tickets: openCount,
+          tickets: scopedTickets.length,
+          new: scopedTickets.filter((ticket) => ticket.status === "new").length,
+          in_progress: scopedTickets.filter(
+            (ticket) => ticket.status === "in_progress",
+          ).length,
+          resolved: scopedTickets.filter(
+            (ticket) => ticket.status === "resolved",
+          ).length,
+          prevented: scopedPrevented.length,
+          users: activeUsers.size,
+          rooms: scopedRooms.length,
+          workstations: scopedWorkstations.length,
+          problem_workstations: scopedWorkstations.filter(
+            (station) => station.status !== "ok",
+          ).length,
+          open_tickets: scopedTickets.filter((ticket) =>
+            isTicketOpen(ticket.status),
+          ).length,
         },
         by_room: byRoom,
         period,
@@ -879,6 +1100,32 @@ export class MockRepository implements Repository {
     });
   }
 
+  async listOpenTicketDuplicates(
+    roomId: number,
+    workstationIds: number[],
+    currentUserId: number,
+  ): Promise<OpenTicketDuplicate[]> {
+    return readDb((db) => {
+      const selected = new Set(workstationIds);
+      const duplicates: OpenTicketDuplicate[] = [];
+      for (const ticket of db.tickets) {
+        if (ticket.room_id !== roomId || !isTicketOpen(ticket.status)) continue;
+        for (const workstationId of ticket.workstation_ids) {
+          if (!selected.has(workstationId)) continue;
+          duplicates.push({
+            workstation_id: workstationId,
+            ticket_id: ticket.id,
+            status: ticket.status,
+            is_mine: ticket.author_id === currentUserId,
+          });
+        }
+      }
+      return duplicates.sort(
+        (a, b) => a.workstation_id - b.workstation_id || a.ticket_id - b.ticket_id,
+      );
+    });
+  }
+
   async createTicket(input: CreateTicketRecord): Promise<Ticket> {
     return writeDb((db) => {
       if (!db.rooms.some((room) => room.id === input.room_id)) {
@@ -907,6 +1154,19 @@ export class MockRepository implements Repository {
         workstation_ids: workstationIds,
       };
       db.tickets.push(stored);
+      const author = db.users.find((user) => user.id === input.author_id);
+      db.ticket_events.push({
+        id: Math.max(0, ...db.ticket_events.map((event) => event.id)) + 1,
+        ticket_id: ticketId,
+        type: "created",
+        from_status: null,
+        to_status: "new",
+        comment: null,
+        actor_id: input.author_id,
+        actor_name: userDisplayName(author),
+        actor_role: author?.role ?? "student",
+        created_at: now,
+      });
       for (const attachment of input.attachments) {
         attachmentId += 1;
         db.attachments.push({
@@ -928,15 +1188,30 @@ export class MockRepository implements Repository {
   async updateTicketStatus(
     ticketId: number,
     status: TicketStatus,
+    actor: User,
+    comment: string | null,
   ): Promise<TicketStatusUpdate> {
     return writeDb((db) => {
       const ticket = db.tickets.find((item) => item.id === ticketId);
       if (!ticket) {
         throw new ApiError(404, "TICKET_NOT_FOUND", "Заявка не найдена.");
       }
+      const previousStatus = ticket.status;
       const now = new Date().toISOString();
       ticket.status = status;
       ticket.updated_at = now;
+      db.ticket_events.push({
+        id: Math.max(0, ...db.ticket_events.map((event) => event.id)) + 1,
+        ticket_id: ticket.id,
+        type: "status_changed",
+        from_status: previousStatus,
+        to_status: status,
+        comment,
+        actor_id: actor.id,
+        actor_name: userDisplayName(actor),
+        actor_role: actor.role,
+        created_at: now,
+      });
       recomputeWorkstationStatuses(db, ticket.workstation_ids);
       const room = db.rooms.find((item) => item.id === ticket.room_id);
       if (!room) throw new ApiError(404, "ROOM_NOT_FOUND", "Аудитория не найдена.");
@@ -966,6 +1241,9 @@ export class MockRepository implements Repository {
         .filter((attachment) => attachment.ticket_id === ticketId)
         .map((attachment) => attachment.file_url);
       db.tickets = db.tickets.filter((item) => item.id !== ticketId);
+      db.ticket_events = db.ticket_events.filter(
+        (event) => event.ticket_id !== ticketId,
+      );
       db.attachments = db.attachments.filter(
         (attachment) => attachment.ticket_id !== ticketId,
       );

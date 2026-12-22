@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AdminExperience } from "@/components/admin/AdminExperience";
+import { LinkMessengerModal } from "@/components/profile/LinkMessengerModal";
+import { ProfileEditModal } from "@/components/profile/ProfileEditModal";
 import { TicketCard } from "@/components/tickets/TicketCard";
 import { TicketDetailsModal } from "@/components/tickets/TicketDetailsModal";
 import { Avatar } from "@/components/ui/Avatar";
@@ -35,15 +37,19 @@ const HISTORY_FILTERS: Array<{ value: HistoryFilter; label: string }> = [
 function messengerValue(user: SessionUser, provider: Provider): string | null {
   const id = provider === "telegram" ? user.telegram_id : user.max_id;
   if (!id) return null;
-  return user.username ? `@${user.username}` : id;
+  const username =
+    provider === "telegram" ? user.telegram_username : user.max_username;
+  return username ? `@${username}` : id;
 }
 
 function MessengerRow({
   provider,
   user,
+  onLink,
 }: {
   provider: Provider;
   user: SessionUser;
+  onLink?: () => void;
 }) {
   const label = provider === "telegram" ? "Telegram" : "Max";
   const value = messengerValue(user, provider);
@@ -56,14 +62,23 @@ function MessengerRow({
           {value ?? "не привязан"}
         </span>
       </span>
-      <span
-        className={cn(
-          "size-2 shrink-0 rounded-full",
-          value ? "bg-green" : "bg-line",
-        )}
-        aria-label={value ? "Привязан" : "Не привязан"}
-        role="img"
-      />
+      {value ? (
+        <span
+          className="size-2 shrink-0 rounded-full bg-green"
+          aria-label="Привязан"
+          role="img"
+        />
+      ) : onLink ? (
+        <button
+          type="button"
+          onClick={onLink}
+          className="shrink-0 rounded-md border border-line bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-brand transition hover:border-brand/30 hover:bg-brand-soft"
+        >
+          Привязать
+        </button>
+      ) : (
+        <span className="size-2 shrink-0 rounded-full bg-line" aria-hidden="true" />
+      )}
     </div>
   );
 }
@@ -105,6 +120,8 @@ export function ProfileExperience({ user, tickets, meta }: ProfileExperienceProp
   const [filter, setFilter] = useState<HistoryFilter>("all");
   const [selectedTicketId, setSelectedTicketId] = useState<number | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
+  const [linkProvider, setLinkProvider] = useState<Provider | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
@@ -208,12 +225,23 @@ export function ProfileExperience({ user, tickets, meta }: ProfileExperienceProp
                 )}
               </div>
             </div>
-            <span
-              className="hidden rounded-md border border-line px-2.5 py-1.5 font-mono text-[11px] text-muted sm:block"
-              title="Идентификатор пользователя в системе"
-            >
-              ID {user.id}
-            </span>
+            <div className="flex shrink-0 items-center gap-2">
+              <span
+                className="hidden rounded-md border border-line px-2.5 py-1.5 font-mono text-[11px] text-muted sm:block"
+                title="Идентификатор пользователя в системе"
+              >
+                ID {user.id}
+              </span>
+              <button
+                type="button"
+                onClick={() => setEditOpen(true)}
+                className="icon-button size-8"
+                aria-label="Редактировать профиль"
+                title="Редактировать профиль"
+              >
+                <Icon name="edit" size={15} />
+              </button>
+            </div>
           </div>
 
           <dl className="grid gap-x-8 gap-y-4 border-t border-line px-5 py-5 sm:grid-cols-2 sm:px-6">
@@ -259,8 +287,16 @@ export function ProfileExperience({ user, tickets, meta }: ProfileExperienceProp
               Привязанные мессенджеры
             </h2>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              <MessengerRow provider="telegram" user={user} />
-              <MessengerRow provider="max" user={user} />
+              <MessengerRow
+                provider="telegram"
+                user={user}
+                onLink={() => setLinkProvider("telegram")}
+              />
+              <MessengerRow
+                provider="max"
+                user={user}
+                onLink={() => setLinkProvider("max")}
+              />
             </div>
             <p className="mt-3 text-[11px] leading-5 text-muted">
               Вход выполняется подтверждением в мессенджере. Пароль не нужен.
@@ -459,6 +495,21 @@ export function ProfileExperience({ user, tickets, meta }: ProfileExperienceProp
         ticket={selectedTicket}
         onClose={() => setSelectedTicketId(null)}
       />
+
+      <ProfileEditModal
+        open={editOpen}
+        user={user}
+        onClose={() => setEditOpen(false)}
+        onSaved={() => router.refresh()}
+      />
+
+      {linkProvider && (
+        <LinkMessengerModal
+          provider={linkProvider}
+          onClose={() => setLinkProvider(null)}
+          onLinked={() => router.refresh()}
+        />
+      )}
 
       <Modal
         open={deleteOpen}

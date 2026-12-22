@@ -1,0 +1,1470 @@
+openapi: 3.0.3
+
+info:
+  title: System Vizor Top API
+  version: 1.0.0
+  description: |
+    REST API сервиса мониторинга неисправностей академии (часть №2 ТЗ).
+    Браузерные мутации требуют Origin/Referer того же сайта; внутренние
+    серверные вызовы используют X-Internal-Api-Key.
+servers:
+  - url: http://localhost:3000
+    description: Локальный запуск
+
+tags:
+  - name: auth
+  - name: profile
+  - name: map
+  - name: tickets
+  - name: admin
+  - name: internal
+
+security:
+  - cookieAuth: []
+  - bearerAuth: []
+
+paths:
+  /api/health:
+    get:
+      tags: [internal]
+      security: []
+      summary: Проверка доступности
+      responses:
+        '200':
+          description: Сервис доступен
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      status: { type: string, example: ok }
+                      service: { type: string, example: system-vizor-top }
+
+  /api/auth/init:
+    post:
+      tags: [auth]
+      security: []
+      summary: Создать токен входа и 6-значный код
+      description: |
+        Публичный. Ограничение — 12 запросов в минуту на IP (120 для запросов
+        без доверенного IP). replace_token инвалидирует предыдущий pending-токен
+        и подчиняется 30-секундному антиспаму.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                provider: { type: string, enum: [telegram, max], default: telegram }
+                replace_token: { type: string }
+      responses:
+        '200':
+          description: Токен создан
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/AuthInitData' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/auth/confirm:
+    post:
+      tags: [auth, internal]
+      security:
+        - internalApiKey: []
+      summary: Подтвердить вход или привязку мессенджера ботом
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, provider, messenger_user_id]
+              properties:
+                token: { type: string }
+                provider: { type: string, enum: [telegram, max] }
+                messenger_user_id: { type: string }
+                username: { type: string, nullable: true }
+                first_name: { type: string, nullable: true }
+                last_name: { type: string, nullable: true }
+      responses:
+        '200':
+          description: Подтверждено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      user_id: { type: integer }
+                      is_new_user: { type: boolean }
+                      role: { $ref: '#/components/schemas/UserRole' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/auth/status:
+    get:
+      tags: [auth]
+      security: []
+      summary: Проверить статус входа
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Статус токена; при confirmed выдаётся cookie сессии
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/AuthStatusData' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /api/auth/logout:
+    post:
+      tags: [auth]
+      security:
+        - cookieAuth: []
+      summary: Выйти и очистить cookie
+      responses:
+        '200': { $ref: '#/components/responses/LoggedOut' }
+
+  /api/auth/link/init:
+    post:
+      tags: [auth]
+      summary: Создать токен привязки второго мессенджера
+      description: |
+        Требует сессию. Не более 5 запросов в минуту на пользователя.
+        Если провайдер уже привязан — 409 PROVIDER_ALREADY_LINKED.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider]
+              properties:
+                provider: { type: string, enum: [telegram, max] }
+      responses:
+        '200':
+          description: Токен привязки
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/AuthInitData' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+
+  /api/auth/link/status:
+    get:
+      tags: [auth]
+      summary: Проверить привязку мессенджера
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Статус link-токена
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/AuthStatusData' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/dev/auth/confirm:
+    post:
+      tags: [auth, internal]
+      security: []
+      summary: Локальный мок-бот (только при MOCK_AUTH_ENABLED=true)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string }
+                as_admin: { type: boolean, default: false }
+      responses:
+        '200': { $ref: '#/components/responses/AuthConfirmed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/users/me:
+    get:
+      tags: [profile]
+      summary: Текущий профиль
+      responses:
+        '200':
+          description: Профиль пользователя
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/User' }
+    patch:
+      tags: [profile]
+      summary: Изменить ФИО, группу и роль студента/преподавателя
+      description: |
+        Роль admin через этот эндпоинт не выдаётся. Администратор может
+        обновить только first_name/last_name; это нужно для онбординга.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                first_name: { type: string }
+                last_name: { type: string }
+                role: { type: string, enum: [student, teacher] }
+                group_name: { type: string, nullable: true }
+      responses:
+        '200':
+          description: Обновлённый профиль
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+    delete:
+      tags: [profile]
+      summary: Удалить только свой профиль
+      description: Последний администратор получить 409 CONFLICT.
+      responses:
+        '200':
+          description: Профиль удалён
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      user_id: { type: integer }
+                      deleted_tickets: { type: integer }
+                      deleted_attachments:
+                        type: array
+                        items: { type: string }
+                      deleted_prevented: { type: integer }
+                      deleted_auth_tokens: { type: integer }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/rooms:
+    get:
+      tags: [map]
+      security: []
+      summary: Список аудиторий для карты
+      responses:
+        '200':
+          description: Аудитории
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      rooms:
+                        type: array
+                        items: { $ref: '#/components/schemas/RoomSummary' }
+
+  /api/rooms/{id}:
+    get:
+      tags: [map]
+      security: []
+      summary: Публичная аудитория с ПК (без api_url)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Аудитория
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/RoomDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/workstations/by-qr/{qr_token}:
+    get:
+      tags: [map]
+      security: []
+      summary: Найти ПК и аудиторию по QR
+      parameters:
+        - name: qr_token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Найдено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      workstation: { $ref: '#/components/schemas/PublicWorkstation' }
+                      room: { $ref: '#/components/schemas/RoomSummary' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/settings/public:
+    get:
+      tags: [map]
+      security: []
+      summary: Публичные настройки карты и AI
+      responses:
+        '200':
+          description: Настройки
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/SystemSettings' }
+
+  /api/ai/analyze-ticket:
+    post:
+      tags: [tickets]
+      summary: Разобрать описание проблемы ИИ-помощником
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [room_id, workstation_ids, raw_description]
+              properties:
+                room_id: { type: integer }
+                workstation_ids:
+                  type: array
+                  items: { type: integer }
+                raw_description: { type: string, maxLength: 2000 }
+      responses:
+        '200':
+          description: Ответ без обёртки success/data
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AiAnalysis' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '429': { $ref: '#/components/responses/RateLimited' }
+        '503':
+          description: AI недоступен или таймаут
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/tickets:
+    get:
+      tags: [tickets]
+      summary: Список заявок
+      parameters:
+        - name: scope
+          in: query
+          schema: { type: string, enum: [mine, all] }
+        - name: status
+          in: query
+          schema: { type: string }
+        - name: room_id
+          in: query
+          schema: { type: integer }
+        - name: priority
+          in: query
+          schema: { type: string, enum: [normal, critical] }
+        - name: search
+          in: query
+          schema: { type: string }
+      responses:
+        '200':
+          description: Заявки и счётчики
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      tickets:
+                        type: array
+                        items: { $ref: '#/components/schemas/Ticket' }
+                      meta: { $ref: '#/components/schemas/TicketStats' }
+    post:
+      tags: [tickets]
+      summary: Создать заявку с вложениями
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [room_id, workstation_ids, description]
+              properties:
+                room_id: { type: integer }
+                workstation_ids:
+                  type: string
+                  description: "JSON-массив или 1,2,3"
+                description: { type: string, maxLength: 2000 }
+                priority: { type: string, enum: [normal, critical], default: normal }
+                ai_summary: { type: string, nullable: true }
+                ai_advice_shown: { type: boolean, default: false }
+                photos:
+                  type: array
+                  items: { type: string, format: binary }
+                video: { type: string, format: binary }
+      responses:
+        '201':
+          description: Заявка создана
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      ticket: { $ref: '#/components/schemas/Ticket' }
+                      room_status_color: { $ref: '#/components/schemas/RoomColor' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413':
+          description: Файл слишком большой
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '415':
+          description: Недопустимый тип файла или тела
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /api/tickets/duplicates:
+    get:
+      tags: [tickets]
+      summary: Открытые заявки на выбранные ПК
+      parameters:
+        - name: room_id
+          in: query
+          required: true
+          schema: { type: integer }
+        - name: workstation_ids
+          in: query
+          required: true
+          schema: { type: string, description: ID через запятую }
+      responses:
+        '200':
+          description: Предупреждение о дублях
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      duplicates:
+                        type: array
+                        items: { $ref: '#/components/schemas/OpenTicketDuplicate' }
+
+  /api/tickets/{id}:
+    get:
+      tags: [tickets]
+      summary: Заявка с историей
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Заявка
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/Ticket' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [tickets, admin]
+      summary: Сменить статус заявки (только админ)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [new, in_progress, resolved] }
+                comment: { type: string, maxLength: 1000, nullable: true }
+      responses:
+        '200':
+          description: Статус обновлён, событие добавлено в историю
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/TicketStatusUpdate' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [tickets, admin]
+      summary: Удалить заявку и вложения (только админ)
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Заявка удалена
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      ticket_id: { type: integer }
+                      room_id: { type: integer }
+                      room_status_color: { $ref: '#/components/schemas/RoomColor' }
+                      deleted_attachments:
+                        type: array
+                        items: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/tickets/prevented:
+    post:
+      tags: [tickets]
+      summary: Зафиксировать предотвращённую ИИ заявку
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [room_id, workstation_ids]
+              properties:
+                room_id: { type: integer }
+                workstation_ids:
+                  type: array
+                  items: { type: integer }
+                ai_summary: { type: string, nullable: true }
+      responses:
+        '201':
+          description: Запись создана
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/PreventedTicketRecord' }
+
+  /api/internal/tickets/{id}/status:
+    patch:
+      tags: [internal, tickets]
+      security:
+        - internalApiKey: []
+      summary: Сменить статус из inline-кнопки бота
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, provider, admin_messenger_id]
+              properties:
+                status: { type: string, enum: [in_progress, resolved] }
+                provider: { type: string, enum: [telegram, max] }
+                admin_messenger_id: { type: string }
+                comment: { type: string, maxLength: 1000, nullable: true }
+      responses:
+        '200':
+          description: Статус обновлён
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/TicketStatusUpdate' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/admin/rooms:
+    post:
+      tags: [admin]
+      summary: Создать аудиторию (только админ)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoomInput' }
+      responses:
+        '201':
+          description: Аудитория создана
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/RoomSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/admin/rooms/{id}:
+    get:
+      tags: [admin]
+      summary: Полная аудитория для редактора, включая api_url ПК
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Аудитория
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/RoomAdminDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [admin]
+      summary: Изменить аудиторию
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RoomPatch' }
+      responses:
+        '200':
+          description: Обновлено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/RoomSummary' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      tags: [admin]
+      summary: Удалить аудиторию без заявок и статистики
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: Удалено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      id: { type: integer }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/admin/workstations:
+    post:
+      tags: [admin]
+      summary: Создать ПК
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkstationCreateRequest' }
+      responses:
+        '201':
+          description: ПК создан
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/AdminWorkstation' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/admin/workstations/{id}:
+    patch:
+      tags: [admin]
+      summary: Изменить ПК
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/WorkstationUpdateRequest' }
+      responses:
+        '200':
+          description: ПК обновлён
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/AdminWorkstation' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [admin]
+      summary: Удалить ПК без заявок и статистики
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '200':
+          description: ПК удалён
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      id: { type: integer }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/admin/workstations/positions:
+    patch:
+      tags: [admin]
+      summary: Атомарно сохранить расстановку и подписи ПК
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [updates]
+              properties:
+                updates:
+                  type: array
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [id, pos_x, pos_y]
+                    properties:
+                      id: { type: integer }
+                      pos_x: { type: number }
+                      pos_y: { type: number }
+                      label: { type: string, maxLength: 40 }
+      responses:
+        '200':
+          description: Сохранено
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      workstations:
+                        type: array
+                        items: { $ref: '#/components/schemas/AdminWorkstation' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /api/admin/users:
+    get:
+      tags: [admin]
+      summary: Список пользователей
+      responses:
+        '200':
+          description: Пользователи
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      users:
+                        type: array
+                        items: { $ref: '#/components/schemas/User' }
+
+  /api/admin/users/{id}:
+    patch:
+      tags: [admin]
+      summary: Сменить роль пользователя
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { $ref: '#/components/schemas/UserRole' }
+      responses:
+        '200':
+          description: Роль изменена
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/User' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/admin/settings:
+    get:
+      tags: [admin]
+      summary: Получить настройки и сведения о системе
+      responses:
+        '200':
+          description: Настройки
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      settings: { $ref: '#/components/schemas/SystemSettings' }
+                      system:
+                        type: object
+                        additionalProperties: true
+    patch:
+      tags: [admin]
+      summary: Изменить настройки
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SettingsPatch' }
+      responses:
+        '200':
+          description: Настройки обновлены
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      settings: { $ref: '#/components/schemas/SystemSettings' }
+                      system:
+                        type: object
+                        additionalProperties: true
+
+  /api/admin/stats:
+    get:
+      tags: [admin]
+      summary: Статистика за период и по аудитории
+      parameters:
+        - name: days
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 90, default: 14 }
+        - name: room_id
+          in: query
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Сводка
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data: { $ref: '#/components/schemas/AdminStats' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/admin/audit:
+    get:
+      tags: [admin]
+      summary: Журнал действий с фильтрами
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+        - name: action
+          in: query
+          schema: { type: string }
+        - name: actor_id
+          in: query
+          schema: { type: integer }
+        - name: from
+          in: query
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          schema: { type: string, format: date }
+        - name: query
+          in: query
+          schema: { type: string, maxLength: 100 }
+      responses:
+        '200':
+          description: Записи журнала
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      entries:
+                        type: array
+                        items: { $ref: '#/components/schemas/AdminAuditEntry' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: academy_session
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    internalApiKey:
+      type: apiKey
+      in: header
+      name: X-Internal-Api-Key
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer }
+
+  responses:
+    AuthConfirmed:
+      description: Вход подтверждён
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success: { type: boolean }
+              data:
+                type: object
+                properties:
+                  user_id: { type: integer }
+                  is_new_user: { type: boolean }
+                  role: { $ref: '#/components/schemas/UserRole' }
+    LoggedOut:
+      description: Сессия очищена
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success: { type: boolean }
+              data:
+                type: object
+                properties:
+                  logged_out: { type: boolean }
+    BadRequest:
+      description: Некорректный запрос
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: Нет или неверная сессия/ключ
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: Недостаточно прав
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Объект не найден
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Конфликт данных
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    RateLimited:
+      description: Превышен лимит запросов
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [success, error]
+      properties:
+        success: { type: boolean, enum: [false] }
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+
+    UserRole:
+      type: string
+      enum: [student, teacher, admin]
+
+    RoomColor:
+      type: string
+      enum: [green, yellow, red]
+
+    WorkstationStatus:
+      type: string
+      enum: [ok, warning, broken]
+
+    AuthInitData:
+      type: object
+      required: [token, code, provider, purpose, expires_at, expires_in, deep_link, mock_auth_enabled]
+      properties:
+        token: { type: string }
+        code: { type: string, pattern: '^[0-9]{6}$' }
+        provider: { type: string, enum: [telegram, max] }
+        purpose: { type: string, enum: [login, link] }
+        expires_at: { type: string, format: date-time }
+        expires_in: { type: integer }
+        deep_link: { type: string, nullable: true }
+        mock_auth_enabled: { type: boolean }
+
+    AuthStatusData:
+      type: object
+      properties:
+        status: { type: string, enum: [pending, confirmed, expired] }
+        user: { $ref: '#/components/schemas/User' }
+
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        first_name: { type: string }
+        last_name: { type: string }
+        role: { $ref: '#/components/schemas/UserRole' }
+        group_name: { type: string, nullable: true }
+        username: { type: string }
+        telegram_id: { type: string, nullable: true }
+        telegram_username: { type: string, nullable: true }
+        max_id: { type: string, nullable: true }
+        max_username: { type: string, nullable: true }
+        display_name: { type: string }
+        initials: { type: string }
+        is_profile_complete: { type: boolean }
+        created_at: { type: string, format: date-time }
+      additionalProperties: true
+
+    Specs:
+      type: object
+      properties:
+        os: { type: string }
+        cpu: { type: string }
+        ram_gb: { type: integer }
+        disks:
+          type: array
+          items:
+            type: object
+            properties:
+              drive: { type: string }
+              model: { type: string }
+              capacity_gb: { type: integer }
+              free_gb: { type: integer }
+        monitor: { type: string }
+        software:
+          type: array
+          items: { type: string }
+        notes: { type: string }
+      additionalProperties: true
+
+    PublicWorkstation:
+      type: object
+      properties:
+        id: { type: integer }
+        room_id: { type: integer }
+        label: { type: string }
+        pos_x: { type: number }
+        pos_y: { type: number }
+        status: { $ref: '#/components/schemas/WorkstationStatus' }
+        manual_status: { $ref: '#/components/schemas/WorkstationStatus', nullable: true }
+        status_source: { type: string, enum: [tickets, manual] }
+        qr_token: { type: string }
+        specs: { $ref: '#/components/schemas/Specs' }
+
+    AdminWorkstation:
+      allOf:
+        - $ref: '#/components/schemas/PublicWorkstation'
+        - type: object
+          properties:
+            api_url: { type: string, nullable: true }
+
+    RoomSummary:
+      type: object
+      properties:
+        id: { type: integer }
+        number: { type: string }
+        title: { type: string }
+        floor: { type: integer }
+        icon: { type: string }
+        specs_profile: { type: string }
+        brand_color_1: { type: string }
+        brand_color_2: { type: string, nullable: true }
+        svg_coords: { $ref: '#/components/schemas/SvgCoords' }
+        yellow_threshold: { type: integer, nullable: true }
+        red_threshold: { type: integer, nullable: true }
+        status_color: { $ref: '#/components/schemas/RoomColor' }
+        open_tickets_count: { type: integer }
+        affected_workstations_count: { type: integer }
+        total_workstations: { type: integer }
+      additionalProperties: true
+
+    RoomDetail:
+      allOf:
+        - $ref: '#/components/schemas/RoomSummary'
+        - type: object
+          properties:
+            workstations:
+              type: array
+              items: { $ref: '#/components/schemas/PublicWorkstation' }
+
+    RoomAdminDetail:
+      allOf:
+        - $ref: '#/components/schemas/RoomSummary'
+        - type: object
+          properties:
+            workstations:
+              type: array
+              items: { $ref: '#/components/schemas/AdminWorkstation' }
+
+    SvgCoords:
+      type: object
+      properties:
+        x: { type: number }
+        y: { type: number }
+        w: { type: number }
+        h: { type: number }
+
+    TicketEvent:
+      type: object
+      properties:
+        id: { type: integer }
+        type: { type: string, enum: [created, status_changed] }
+        from_status: { type: string, nullable: true }
+        to_status: { type: string, nullable: true }
+        comment: { type: string, nullable: true }
+        actor_id: { type: integer, nullable: true }
+        actor_name: { type: string }
+        actor_role: { type: string }
+        created_at: { type: string, format: date-time }
+
+    Attachment:
+      type: object
+      properties:
+        id: { type: integer }
+        file_url: { type: string }
+        file_type: { type: string, enum: [image, video] }
+        file_name: { type: string }
+        mime_type: { type: string }
+        size_bytes: { type: integer }
+
+    TicketWorkstation:
+      type: object
+      properties:
+        id: { type: integer }
+        label: { type: string }
+        pos_x: { type: number }
+        pos_y: { type: number }
+        status: { $ref: '#/components/schemas/WorkstationStatus' }
+
+    Ticket:
+      type: object
+      properties:
+        id: { type: integer }
+        author_id: { type: integer }
+        room_id: { type: integer }
+        description: { type: string }
+        status: { type: string, enum: [new, in_progress, resolved] }
+        priority: { type: string, enum: [normal, critical] }
+        ai_summary: { type: string, nullable: true }
+        ai_advice_shown: { type: boolean }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        author: { $ref: '#/components/schemas/User' }
+        room: { $ref: '#/components/schemas/RoomSummary' }
+        workstations:
+          type: array
+          items: { $ref: '#/components/schemas/TicketWorkstation' }
+        attachments:
+          type: array
+          items: { $ref: '#/components/schemas/Attachment' }
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/TicketEvent' }
+
+    TicketStats:
+      type: object
+      properties:
+        total: { type: integer }
+        new: { type: integer }
+        in_progress: { type: integer }
+        resolved: { type: integer }
+        prevented: { type: integer }
+
+    TicketStatusUpdate:
+      type: object
+      properties:
+        ticket_id: { type: integer }
+        status: { type: string, enum: [new, in_progress, resolved] }
+        room_status_color: { $ref: '#/components/schemas/RoomColor' }
+        updated_at: { type: string, format: date-time }
+        workstations:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              status: { $ref: '#/components/schemas/WorkstationStatus' }
+        ticket: { $ref: '#/components/schemas/Ticket' }
+
+    OpenTicketDuplicate:
+      type: object
+      properties:
+        workstation_id: { type: integer }
+        ticket_id: { type: integer }
+        status: { type: string, enum: [new, in_progress] }
+        is_mine: { type: boolean }
+
+    PreventedTicketRecord:
+      type: object
+      properties:
+        id: { type: integer }
+        author_id: { type: integer }
+        room_id: { type: integer }
+        workstation_ids:
+          type: array
+          items: { type: integer }
+        ai_summary: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+
+    AiAnalysis:
+      type: object
+      required: [action, advice_title, advice_steps, formatted_ticket]
+      properties:
+        action: { type: string, enum: [self_fix, create_ticket] }
+        advice_title: { type: string }
+        advice_steps:
+          type: array
+          items: { type: string }
+        formatted_ticket:
+          type: object
+          properties:
+            summary: { type: string }
+            priority: { type: string, enum: [normal, critical] }
+
+    SystemSettings:
+      type: object
+      properties:
+        room_color:
+          type: object
+          properties:
+            yellow_threshold: { type: integer }
+            red_threshold: { type: integer }
+            critical_forces_red: { type: boolean }
+        ai_analysis_enabled: { type: boolean }
+        map_refresh_seconds: { type: integer }
+
+    SettingsPatch:
+      type: object
+      properties:
+        room_color:
+          type: object
+          properties:
+            yellow_threshold: { type: integer }
+            red_threshold: { type: integer }
+            critical_forces_red: { type: boolean }
+        ai_analysis_enabled: { type: boolean }
+        map_refresh_seconds: { type: integer }
+
+    RoomInput:
+      type: object
+      required: [number, title, floor, icon, specs_profile, svg_coords]
+      properties:
+        number: { type: string }
+        title: { type: string }
+        floor: { type: integer }
+        icon: { type: string }
+        specs_profile: { type: string }
+        brand_color_1: { type: string }
+        brand_color_2: { type: string, nullable: true }
+        svg_coords: { $ref: '#/components/schemas/SvgCoords' }
+        yellow_threshold: { type: integer, nullable: true }
+        red_threshold: { type: integer, nullable: true }
+
+    RoomPatch:
+      type: object
+      properties:
+        number: { type: string }
+        title: { type: string }
+        floor: { type: integer }
+        icon: { type: string }
+        specs_profile: { type: string }
+        brand_color_1: { type: string }
+        brand_color_2: { type: string, nullable: true }
+        svg_coords: { $ref: '#/components/schemas/SvgCoords' }
+        yellow_threshold: { type: integer, nullable: true }
+        red_threshold: { type: integer, nullable: true }
+
+    WorkstationCreateRequest:
+      type: object
+      required: [room_id, label, pos_x, pos_y]
+      properties:
+        room_id: { type: integer }
+        label: { type: string, maxLength: 40 }
+        pos_x: { type: number }
+        pos_y: { type: number }
+        manual_status: { $ref: '#/components/schemas/WorkstationStatus', nullable: true }
+        api_url: { type: string, nullable: true }
+
+    WorkstationUpdateRequest:
+      type: object
+      properties:
+        label: { type: string, maxLength: 40 }
+        pos_x: { type: number }
+        pos_y: { type: number }
+        manual_status: { $ref: '#/components/schemas/WorkstationStatus', nullable: true }
+        api_url: { type: string, nullable: true }
+
+    AdminStats:
+      type: object
+      properties:
+        days: { type: integer }
+        room_id: { type: integer, nullable: true }
+        period_from: { type: string, format: date }
+        period_to: { type: string, format: date }
+        totals:
+          type: object
+          properties:
+            tickets: { type: integer }
+            new: { type: integer }
+            in_progress: { type: integer }
+            resolved: { type: integer }
+            prevented: { type: integer }
+            users: { type: integer }
+            rooms: { type: integer }
+            workstations: { type: integer }
+            problem_workstations: { type: integer }
+            open_tickets: { type: integer }
+        by_room:
+          type: array
+          items:
+            type: object
+            properties:
+              room_id: { type: integer }
+              number: { type: string }
+              title: { type: string }
+              status_color: { $ref: '#/components/schemas/RoomColor' }
+              total_tickets: { type: integer }
+              open_tickets: { type: integer }
+              resolved_tickets: { type: integer }
+              prevented: { type: integer }
+              problem_workstations: { type: integer }
+              total_workstations: { type: integer }
+        period:
+          type: array
+          items:
+            type: object
+            properties:
+              date: { type: string, format: date }
+              tickets: { type: integer }
+              prevented: { type: integer }
+
+    AdminAuditEntry:
+      type: object
+      properties:
+        id: { type: integer }
+        actor_id: { type: integer, nullable: true }
+        actor_name: { type: string }
+        actor_role: { type: string, enum: [student, teacher, admin] }
+        action: { type: string }
+        entity_type: { type: string }
+        entity_id: { type: integer, nullable: true }
+        summary: { type: string }
+        details:
+          type: object
+          nullable: true
+          additionalProperties: true
+        created_at: { type: string, format: date-time }

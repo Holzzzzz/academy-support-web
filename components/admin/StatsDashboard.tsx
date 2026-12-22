@@ -6,10 +6,15 @@ import { Icon, type IconName } from "@/components/ui/Icon";
 import { Spinner } from "@/components/ui/Spinner";
 import { apiRequest } from "@/lib/client/api";
 import { roomColorLabel } from "@/lib/domain/status";
-import type { AdminStats } from "@/lib/types";
+import type { AdminStats, RoomSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 const RANGES = [7, 14, 30] as const;
+
+function csvCell(value: string | number | null | undefined): string {
+  const text = value === null || value === undefined ? "" : String(value);
+  return /[";\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
 
 function StatCard({
   label,
@@ -48,16 +53,20 @@ function StatCard({
 
 export function StatsDashboard() {
   const [days, setDays] = useState<number>(14);
+  const [roomId, setRoomId] = useState<number | null>(null);
+  const [rooms, setRooms] = useState<RoomSummary[]>([]);
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (rangeDays: number) => {
+  const load = useCallback(async (rangeDays: number, roomFilter: number | null) => {
     setLoading(true);
     setError(null);
     try {
+      const params = new URLSearchParams({ days: String(rangeDays) });
+      if (roomFilter !== null) params.set("room_id", String(roomFilter));
       const data = await apiRequest<AdminStats>(
-        `/api/admin/stats?days=${rangeDays}`,
+        `/api/admin/stats?${params.toString()}`,
         { cache: "no-store" },
       );
       setStats(data);
@@ -71,8 +80,14 @@ export function StatsDashboard() {
   }, []);
 
   useEffect(() => {
-    void load(days);
-  }, [days, load]);
+    void load(days, roomId);
+  }, [days, roomId, load]);
+
+  useEffect(() => {
+    void apiRequest<{ rooms: RoomSummary[] }>("/api/rooms", { cache: "no-store" })
+      .then((data) => setRooms(data.rooms))
+      .catch(() => undefined);
+  }, []);
 
   if (loading && !stats) {
     return (
@@ -92,7 +107,11 @@ export function StatsDashboard() {
         title="Не удалось загрузить статистику"
         description={error}
         action={
-          <button type="button" onClick={() => void load(days)} className="btn-primary">
+          <button
+            type="button"
+            onClick={() => void load(days, roomId)}
+            className="btn-primary"
+          >
             <Icon name="refresh" size={16} />
             Попробовать снова
           </button>
@@ -108,6 +127,57 @@ export function StatsDashboard() {
     1,
     ...stats.period.flatMap((item) => [item.tickets, item.prevented]),
   );
+  const selectedRoom = rooms.find((room) => room.id === stats.room_id) ?? null;
+  const scopeLabel = selectedRoom?.title ?? "Все аудитории";
+
+  const exportCsv = () => {
+    const lines: string[] = [];
+    lines.push(`Период;${stats.period_from} — ${stats.period_to}`);
+    lines.push(`Аудитория;${csvCell(scopeLabel)}`);
+    lines.push("");
+    lines.push("Сводка;Значение");
+    lines.push(`Заявок;${stats.totals.tickets}`);
+    lines.push(`Открытых;${stats.totals.open_tickets}`);
+    lines.push(`Решённых;${stats.totals.resolved}`);
+    lines.push(`Предотвращено;${stats.totals.prevented}`);
+    lines.push(`Активных пользователей;${stats.totals.users}`);
+    lines.push("");
+    lines.push(
+      "Аудитория;Статус;Заявок;Открытых;Решённых;Предотвращено;Проблемных ПК;Всего ПК",
+    );
+    for (const room of stats.by_room) {
+      lines.push(
+        [
+          room.title,
+          roomColorLabel(room.status_color),
+          room.total_tickets,
+          room.open_tickets,
+          room.resolved_tickets,
+          room.prevented,
+          room.problem_workstations,
+          room.total_workstations,
+        ]
+          .map(csvCell)
+          .join(";"),
+      );
+    }
+    lines.push("");
+    lines.push("Дата;Заявок;Предотвращено");
+    for (const item of stats.period) {
+      lines.push([item.date, item.tickets, item.prevented].map(csvCell).join(";"));
+    }
+    const blob = new Blob([`\uFEFF${lines.join("\r\n")}\r\n`], {
+      type: "text/csv;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `statistika-${stats.days}d${stats.room_id ? `-room-${stats.room_id}` : ""}-${stats.period_to}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <section aria-label="Статистика">
@@ -150,14 +220,48 @@ export function StatsDashboard() {
         </div>
       </div>
 
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <label className="flex w-full items-center gap-2 sm:w-auto">
+          <span className="shrink-0 text-[11px] font-semibold text-muted">
+            Аудитория
+          </span>
+          <select
+            value={roomId ?? ""}
+            onChange={(event) =>
+              setRoomId(event.target.value ? Number(event.target.value) : null)
+            }
+            aria-label="Аудитория"
+            className="select-field h-10 w-full rounded-lg border border-line bg-surface pl-3 pr-10 text-[12px] text-ink outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/10 sm:w-[220px]"
+          >
+            <option value="">Все аудитории</option>
+            {rooms.map((room) => (
+              <option key={room.id} value={room.id}>
+                {room.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          onClick={exportCsv}
+          className="btn-outline h-10 px-3.5 text-[12px]"
+        >
+          <Icon name="download" size={15} />
+          Экспорт CSV
+        </button>
+        <span className="text-[11px] leading-4 text-muted">
+          Показатели — по заявкам, созданным за период; статусы — текущие.
+        </span>
+      </div>
+
       <div className="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Всего заявок" value={totals.tickets} icon="tickets" />
+        <StatCard label="Заявок за период" value={totals.tickets} icon="tickets" />
         <StatCard label="Открытые" value={totals.open_tickets} icon="clock" tone="amber" />
         <StatCard label="Решённые" value={totals.resolved} icon="checkCircle" tone="green" />
         <StatCard label="Предотвращено ИИ" value={totals.prevented} icon="shield" tone="green" />
         <StatCard label="Новые" value={totals.new} icon="message" />
         <StatCard label="В работе" value={totals.in_progress} icon="bolt" tone="amber" />
-        <StatCard label="Пользователи" value={totals.users} icon="users" />
+        <StatCard label="Активные пользователи" value={totals.users} icon="users" />
         <StatCard
           label="Проблемные ПК"
           value={totals.problem_workstations}
@@ -212,7 +316,9 @@ export function StatsDashboard() {
         </div>
 
         <div className="panel p-5">
-          <h3 className="text-[14px] font-semibold text-ink">Корпус</h3>
+          <h3 className="text-[14px] font-semibold text-ink">
+            {stats.room_id ? selectedRoom?.title ?? "Аудитория" : "Корпус"}
+          </h3>
           <dl className="mt-4 space-y-3 text-[12px]">
             <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
               <dt className="text-muted">Аудиторий</dt>

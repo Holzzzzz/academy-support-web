@@ -8,6 +8,10 @@ import { Modal } from "@/components/ui/Modal";
 import { Spinner } from "@/components/ui/Spinner";
 import { useToast } from "@/components/ui/Toast";
 import { apiRequest } from "@/lib/client/api";
+import {
+  contrastRatio,
+  plaqueInkColor,
+} from "@/lib/domain/contrast";
 import { roomColorLabel } from "@/lib/domain/status";
 import type {
   RoomIcon,
@@ -99,6 +103,18 @@ function RoomEditorModal({
   const [form, setForm] = useState<RoomFormState>(() => formFor(room));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const secondColor = form.has_second_color
+    ? form.brand_color_2
+    : form.brand_color_1;
+  const titleContrast = contrastRatio(
+    plaqueInkColor(form.brand_color_1),
+    form.brand_color_1,
+  );
+  const metaContrast = contrastRatio(
+    plaqueInkColor(secondColor),
+    secondColor,
+  );
+  const lowContrast = titleContrast < 4.5 || metaContrast < 4.5;
 
   useEffect(() => {
     setForm(formFor(room));
@@ -326,6 +342,21 @@ function RoomEditorModal({
             <p className="mt-1.5 text-[11px] leading-5 text-muted">
               Это фирменный цвет аудитории, а не статус. Статус (зелёный /
               жёлтый / красный) показывается отдельной точкой и рамкой.
+            </p>
+            <p
+              role="status"
+              className={cn(
+                "mt-2 rounded-lg border px-3 py-2 text-[11px] leading-5",
+                lowContrast
+                  ? "border-amber/30 bg-amber-soft text-amber"
+                  : "border-line bg-cream/50 text-muted",
+              )}
+            >
+              Контраст текста: название {titleContrast.toFixed(1)}:1, подпись{" "}
+              {metaContrast.toFixed(1)}:1.{" "}
+              {lowContrast
+                ? "Ниже 4.5:1 — выберите другой цвет."
+                : "Достаточно для чтения."}
             </p>
           </div>
         </div>

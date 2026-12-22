@@ -12,7 +12,11 @@
     "lan:info": "node scripts/lan-info.mjs",
     "typecheck": "tsc --noEmit",
     "setup:local": "node scripts/setup-local.mjs",
-    "smoke": "node scripts/api-smoke.mjs"
+    "test": "node --import tsx --test tests/core.test.ts",
+    "seed:check": "tsx scripts/check-seed.ts",
+    "cleanup": "tsx scripts/cleanup.ts",
+    "smoke": "node scripts/smoke-isolated.mjs",
+    "smoke:api": "node scripts/api-smoke.mjs"
   },
   "engines": {
     "node": ">=20.9.0"
@@ -30,6 +34,7 @@
     "@types/react-dom": "^19.0.0",
     "postcss": "^8.5.0",
     "tailwindcss": "4.3.5",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.0"
   }
 }

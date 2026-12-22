@@ -11,7 +11,13 @@ import { Icon } from "@/components/ui/Icon";
 import { Spinner } from "@/components/ui/Spinner";
 import { apiRequest } from "@/lib/client/api";
 import { roomColorLabel } from "@/lib/domain/status";
-import type { RoomSummary, RoomsResponseData, SystemSettings } from "@/lib/types";
+import { MAP_PALETTE_STORAGE_KEY } from "@/lib/theme";
+import type {
+  MapPalette,
+  RoomSummary,
+  RoomsResponseData,
+  SystemSettings,
+} from "@/lib/types";
 import { cn, plural } from "@/lib/utils";
 
 function MapSkeleton() {
@@ -79,6 +85,8 @@ export function MapExperience() {
   const [scannerOpen, setScannerOpen] = useState(false);
   const [floorId, setFloorId] = useState(FLOORPLAN.floors[0]?.id ?? "");
   const [refreshSeconds, setRefreshSeconds] = useState(30);
+  const [palette, setPalette] = useState<MapPalette>("status");
+  const [roomQuery, setRoomQuery] = useState("");
 
   const load = useCallback(async (silent = false) => {
     if (silent) {
@@ -125,6 +133,15 @@ export function MapExperience() {
   }, []);
 
   useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(MAP_PALETTE_STORAGE_KEY);
+      if (saved === "status" || saved === "brand") setPalette(saved);
+    } catch {
+      // localStorage может быть недоступен — оставляем статусные цвета.
+    }
+  }, []);
+
+  useEffect(() => {
     const interval = window.setInterval(() => {
       if (document.visibilityState === "visible") void load(true);
     }, Math.max(10, refreshSeconds) * 1000);
@@ -166,6 +183,27 @@ export function MapExperience() {
   const orderedRooms = useMemo(() => {
     return floors.flatMap((item) => item.rooms);
   }, [floors]);
+  const normalizedQuery = roomQuery.trim().toLocaleLowerCase("ru");
+  const visibleRooms = useMemo(() => {
+    if (!normalizedQuery) return orderedRooms;
+    return orderedRooms.filter((room) => {
+      const title = room.title.toLocaleLowerCase("ru");
+      const number = room.number.toLocaleLowerCase("ru");
+      return title.includes(normalizedQuery) || number.includes(normalizedQuery);
+    });
+  }, [orderedRooms, normalizedQuery]);
+  const highlightIds = useMemo(
+    () => (normalizedQuery ? new Set(visibleRooms.map((room) => room.id)) : null),
+    [normalizedQuery, visibleRooms],
+  );
+  const changePalette = (next: MapPalette) => {
+    setPalette(next);
+    try {
+      window.localStorage.setItem(MAP_PALETTE_STORAGE_KEY, next);
+    } catch {
+      // Не критично: выбор останется до перезагрузки.
+    }
+  };
 
   const meta = data?.meta;
 
@@ -181,9 +219,9 @@ export function MapExperience() {
             Найдите свою аудиторию
           </h1>
           <p className="mt-3 max-w-[560px] text-pretty text-[14px] leading-6 text-muted">
-            Зелёные аудитории в порядке, жёлтые — с открытыми заявками, красные
-            требуют внимания. Нажмите на аудиторию, чтобы выбрать ПК и описать
-            проблему.
+            В порядке — зелёные, с заявками — жёлтые, требуют помощи — красные.
+            Цвет плашки можно переключить, статус всегда виден по рамке и
+            бейджу.
           </p>
         </div>
         <button
@@ -258,6 +296,40 @@ export function MapExperience() {
                     ))}
                   </div>
                 )}
+                <div
+                  role="group"
+                  aria-label="Цвета аудиторий"
+                  className="inline-flex items-center rounded-lg border border-line bg-surface p-0.5"
+                >
+                  <button
+                    type="button"
+                    onClick={() => changePalette("status")}
+                    aria-pressed={palette === "status"}
+                    title="Цвет по статусу"
+                    className={cn(
+                      "rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition",
+                      palette === "status"
+                        ? "bg-night text-white"
+                        : "text-muted hover:text-ink",
+                    )}
+                  >
+                    Статусы
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => changePalette("brand")}
+                    aria-pressed={palette === "brand"}
+                    title="Фирменные цвета аудиторий"
+                    className={cn(
+                      "rounded-md px-2.5 py-1.5 text-[11px] font-semibold transition",
+                      palette === "brand"
+                        ? "bg-night text-white"
+                        : "text-muted hover:text-ink",
+                    )}
+                  >
+                    Фирменные
+                  </button>
+                </div>
                 <button
                   type="button"
                   onClick={() => void load(true)}
@@ -273,9 +345,12 @@ export function MapExperience() {
 
             {floor && (
               <FloorPlan
+                key={floor.id}
                 aspectRatio={floor.aspect_ratio}
                 rooms={floor.rooms}
                 zones={floor.zones}
+                palette={palette}
+                highlightIds={highlightIds}
                 onRoomClick={(roomId) => router.push(`/rooms/${roomId}`)}
               />
             )}
@@ -366,21 +441,60 @@ export function MapExperience() {
                   Аудитории
                 </h2>
                 <span className="rounded-full bg-paper px-2.5 py-1 font-mono text-[10px] font-semibold text-muted">
-                  {orderedRooms.length}
+                  {normalizedQuery
+                    ? `${visibleRooms.length} из ${orderedRooms.length}`
+                    : orderedRooms.length}
                 </span>
               </div>
+              <label className="relative mt-3 block">
+                <span className="sr-only">Поиск аудитории</span>
+                <Icon
+                  name="search"
+                  size={15}
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
+                />
+                <input
+                  value={roomQuery}
+                  onChange={(event) => setRoomQuery(event.target.value)}
+                  placeholder="Название или номер"
+                  aria-label="Поиск аудитории"
+                  className="h-10 w-full rounded-lg border border-line bg-surface pl-9 pr-9 text-[12px] text-ink outline-none transition placeholder:text-muted focus:border-brand focus:ring-4 focus:ring-brand/10"
+                />
+                {roomQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setRoomQuery("")}
+                    aria-label="Очистить поиск"
+                    className="absolute right-2 top-1/2 flex size-7 -translate-y-1/2 items-center justify-center rounded-md text-muted transition hover:bg-cream hover:text-ink"
+                  >
+                    <Icon name="x" size={13} />
+                  </button>
+                )}
+              </label>
               <div className="mt-2 min-h-0 flex-1 divide-y divide-ink/[0.05] lg:overflow-y-auto">
-                {orderedRooms.map((room) => (
+                {visibleRooms.map((room) => (
                   <Link
                     key={room.id}
                     href={`/rooms/${room.id}`}
-                  className="group flex items-center gap-3 rounded-lg px-1.5 py-2.5 transition hover:bg-cream"
+                    className="group flex items-center gap-3 rounded-lg px-1.5 py-2.5 transition hover:bg-cream"
                   >
                     <span
-                      className="block size-11 shrink-0 rounded-lg border border-line transition group-hover:border-brand/30"
-                      style={{
-                        background: `linear-gradient(135deg, ${room.brand_color_1}, ${room.brand_color_2 ?? room.brand_color_1})`,
-                      }}
+                      className={cn(
+                        "block size-11 shrink-0 rounded-lg border border-line transition group-hover:border-brand/30",
+                        palette === "status" &&
+                          (room.status_color === "green"
+                            ? "bg-green-soft"
+                            : room.status_color === "yellow"
+                              ? "bg-amber-soft"
+                              : "bg-red-soft"),
+                      )}
+                      style={
+                        palette === "brand"
+                          ? {
+                              background: `linear-gradient(135deg, ${room.brand_color_1}, ${room.brand_color_2 ?? room.brand_color_1})`,
+                            }
+                          : undefined
+                      }
                       aria-hidden="true"
                     />
                     <span className="min-w-0 flex-1">
@@ -408,6 +522,11 @@ export function MapExperience() {
                     />
                   </Link>
                 ))}
+                {visibleRooms.length === 0 && (
+                  <p className="px-2 py-8 text-center text-[12px] text-muted">
+                    Аудитории не найдены. Попробуйте другое название или номер.
+                  </p>
+                )}
               </div>
             </div>
           </div>

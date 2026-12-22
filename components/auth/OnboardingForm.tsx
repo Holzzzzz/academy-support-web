@@ -33,6 +33,7 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
     lastName?: string;
     groupName?: string;
   }>({});
+  const isAdmin = initialUser.role === "admin";
 
   const greetingName = firstName.trim() || initialUser.first_name || "коллега";
 
@@ -43,22 +44,30 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
     const nextErrors: typeof fieldErrors = {};
     if (!firstName.trim()) nextErrors.firstName = "Укажите имя.";
     if (!lastName.trim()) nextErrors.lastName = "Укажите фамилию.";
-    if (role === "student" && !groupName.trim()) nextErrors.groupName = "Укажите группу.";
+    if (!isAdmin && role === "student" && !groupName.trim()) {
+      nextErrors.groupName = "Укажите группу.";
+    }
     setFieldErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
     setSubmitting(true);
     try {
+      const payload = isAdmin
+        ? {
+            first_name: firstName.trim(),
+            last_name: lastName.trim(),
+          }
+        : {
+            first_name: firstName.trim(),
+            last_name: lastName.trim(),
+            role,
+            group_name: role === "student" ? groupName.trim() : null,
+          };
       await apiRequest<SessionUser>("/api/users/me", {
         method: "PATCH",
-        body: JSON.stringify({
-          first_name: firstName.trim(),
-          last_name: lastName.trim(),
-          role,
-          group_name: role === "student" ? groupName.trim() : null,
-        }),
+        body: JSON.stringify(payload),
       });
-      router.replace("/map");
+      router.replace(isAdmin ? "/admin" : "/map");
       router.refresh();
     } catch (submitError) {
       setError(
@@ -90,11 +99,14 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
                   Шаг 2 из 2
                 </span>
                 <h2 className="mt-6 font-display text-[36px] font-bold leading-[1.08] tracking-[-0.02em] xl:text-[42px]">
-                  Ещё пара деталей — и можно работать.
+                  {isAdmin
+                    ? "Осталось указать имя и фамилию."
+                    : "Ещё пара деталей — и можно работать."}
                 </h2>
                 <p className="mt-5 max-w-[290px] text-[13px] leading-6 text-white/55">
-                  Профиль нужен, чтобы администратор понимал, кому ответить по
-                  заявке, и видел группу или роль отправителя.
+                  {isAdmin
+                    ? "Эти данные будут видны в заявках и журнале действий."
+                    : "Профиль нужен, чтобы администратор понимал, кому ответить по заявке, и видел группу или роль отправителя."}
                 </p>
               </div>
 
@@ -102,7 +114,7 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
                 {[
                   { label: "Вход подтверждён", state: "done" },
                   { label: "Профиль", state: "active" },
-                  { label: "Карта и заявки", state: "next" },
+                  { label: isAdmin ? "Админ-панель" : "Карта и заявки", state: "next" },
                 ].map((item, index) => (
                   <div
                     key={item.label}
@@ -145,8 +157,9 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
                     Добро пожаловать, {greetingName}
                   </h1>
                   <p className="mt-2 max-w-[440px] text-[14px] leading-6 text-muted">
-                    Заполните короткую анкету — после этого откроется карта
-                    аудиторий и подача заявок.
+                    {isAdmin
+                      ? "Укажите имя и фамилию — после этого откроется панель управления."
+                      : "Заполните короткую анкету — после этого откроется карта аудиторий и подача заявок."}
                   </p>
                 </div>
                 <span className="hidden size-12 shrink-0 items-center justify-center rounded-lg bg-brand-soft text-brand sm:flex">
@@ -206,6 +219,7 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
                   </div>
                 </div>
 
+                {!isAdmin && (
                 <fieldset className="mt-5">
                   <legend className="field-label">Ваша роль</legend>
                   <div
@@ -290,8 +304,9 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
                     })}
                   </div>
                 </fieldset>
+                )}
 
-                {role === "student" ? (
+                {!isAdmin && (role === "student" ? (
                   <div className="mt-5 animate-fade-up">
                     <label htmlFor="group_name" className="field-label">
                       Группа
@@ -325,7 +340,7 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
                     <Icon name="info" size={16} className="mt-0.5 shrink-0" />
                     Группа не нужна: для преподавателя в заявке будет указана роль.
                   </div>
-                )}
+                ))}
 
                 {error && (
                   <div
@@ -349,7 +364,7 @@ export function OnboardingForm({ initialUser }: OnboardingFormProps) {
                     </>
                   ) : (
                     <>
-                      Перейти к карте
+                      {isAdmin ? "Перейти в панель управления" : "Перейти к карте"}
                       <Icon name="arrowRight" size={17} />
                     </>
                   )}

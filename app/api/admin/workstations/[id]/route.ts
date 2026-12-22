@@ -3,6 +3,7 @@ import { ApiError } from "@/lib/server/errors";
 import { handleRouteError, ok, readJsonObject } from "@/lib/server/http";
 import { repository } from "@/lib/server/db";
 import { requireAdmin } from "@/lib/server/session";
+import { writeAudit } from "@/lib/server/services/audit";
 import {
   mergeWorkstationUpdate,
   parsePositiveId,
@@ -15,7 +16,7 @@ export async function PATCH(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireAdmin(request);
+    const admin = await requireAdmin(request);
     const { id } = await context.params;
     const workstationId = parsePositiveId(
       id,
@@ -31,6 +32,14 @@ export async function PATCH(
       workstationId,
       mergeWorkstationUpdate(current, body),
     );
+    await writeAudit(
+      admin,
+      "workstation.update",
+      "workstation",
+      workstation.id,
+      `Изменён ПК ${workstation.label}`,
+      { room_id: workstation.room_id },
+    );
     return ok(workstation, 200, { "Cache-Control": "no-store" });
   } catch (error) {
     return handleRouteError(error);
@@ -42,14 +51,23 @@ export async function DELETE(
   context: { params: Promise<{ id: string }> },
 ) {
   try {
-    await requireAdmin(request);
+    const admin = await requireAdmin(request);
     const { id } = await context.params;
     const workstationId = parsePositiveId(
       id,
       "WORKSTATION_NOT_FOUND",
       "Компьютер не найден.",
     );
+    const current = await repository.getWorkstation(workstationId);
     const result = await repository.deleteWorkstation(workstationId);
+    await writeAudit(
+      admin,
+      "workstation.delete",
+      "workstation",
+      workstationId,
+      `Удалён ПК ${current?.label ?? `#${workstationId}`}`,
+      current ? { room_id: current.room_id } : null,
+    );
     return ok(result, 200, { "Cache-Control": "no-store" });
   } catch (error) {
     return handleRouteError(error);

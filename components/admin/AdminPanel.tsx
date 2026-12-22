@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AdminExperience } from "@/components/admin/AdminExperience";
+import { AuditLogManager } from "@/components/admin/AuditLogManager";
 import { RoomsManager } from "@/components/admin/RoomsManager";
 import { SettingsManager } from "@/components/admin/SettingsManager";
 import { StatsDashboard } from "@/components/admin/StatsDashboard";
@@ -16,7 +17,8 @@ export type AdminTab =
   | "workstations"
   | "users"
   | "settings"
-  | "stats";
+  | "stats"
+  | "audit";
 
 export const ADMIN_TABS: Array<{
   value: AdminTab;
@@ -29,6 +31,7 @@ export const ADMIN_TABS: Array<{
   { value: "users", label: "Пользователи", icon: "users" },
   { value: "settings", label: "Настройки", icon: "settings" },
   { value: "stats", label: "Статистика", icon: "chart" },
+  { value: "audit", label: "Журнал", icon: "clipboard" },
 ];
 
 interface AdminPanelProps {
@@ -64,8 +67,8 @@ export function AdminPanel({
           Панель управления
         </h1>
         <p className="mt-3 max-w-[620px] text-[14px] leading-6 text-muted">
-          Заявки, аудитории, компьютеры, пользователи, настройки и статистика
-          сервиса в одном месте.
+          Заявки, аудитории, компьютеры, пользователи, настройки, статистика и
+          журнал действий сервиса в одном месте.
         </p>
       </div>
 
@@ -109,6 +112,7 @@ export function AdminPanel({
         {tab === "users" && <UsersManager currentUserId={currentUserId} />}
         {tab === "settings" && <SettingsManager />}
         {tab === "stats" && <StatsDashboard />}
+        {tab === "audit" && <AuditLogManager />}
       </div>
     </div>
   );

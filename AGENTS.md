@@ -37,28 +37,35 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 - Данные идут через интерфейс `Repository` (`lib/server/db/repository.ts`).
   Сейчас подключена файловая мок-реализация с демо-данными (3-й этаж:
-  16 аудиторий, 211 ПК, стартовые заявки). В мок-БД теперь хранятся и комнаты,
-  и ПК, и `SystemSettings`; `config/floorplan.ts` и `config/workstations.ts` —
-  только сид (схема 3-го этажа: два коридора, туалеты, вход/выход, лестницы).
-  Замена на PostgreSQL — новая реализация интерфейса.
+  16 аудиторий, 211 ПК, стартовые заявки). В мок-БД хранятся комнаты, ПК,
+  `SystemSettings`, `ticket_events` и `audit_logs`; текущая схема — 4, сид — 8.
+  Старые схемы (1–3) мигрируют при загрузке в `lib/server/db/store.ts` без
+  потери пользователей и заявок. `config/floorplan.ts` и
+  `config/workstations.ts` — только сид. Замена на PostgreSQL — новая
+  реализация интерфейса.
 - Контракты API — в `docs/API.md`, интеграция с PostgreSQL/ботами/Qwen — в
   `docs/INTEGRATION.md`.
 - Вход: mock-бот для локальной разработки, `auth_token` на 5 минут, 6-значный
   код, polling, JWT в HttpOnly-cookie. `MOCK_AUTH_ENABLED=true` только локально.
+  Есть rate-limit `auth/init` и привязка второго мессенджера через токены
+  `purpose = link` (`/api/auth/link/init`, `/api/auth/link/status`).
 - ИИ: `lib/ai/index.ts` — единая точка вызова, `lib/ai/mock.ts` — заглушка с
   контрактом `self_fix` / `create_ticket`, таймаутом и fallback.
 - Профили: `/profile` (`app/(app)/profile/page.tsx`,
   `components/profile/ProfileExperience.tsx`) показывает ФИО, роль, группу,
-  привязанные Telegram/Max, статистику и историю только своих заявок. Для
-  администратора внизу встроена панель управления заявками. Публичного профиля
-  по ID нет; страница требует сессию и помечена `force-dynamic`.
+  привязанные Telegram/Max, статистику и историю только своих заявок.
+  `ProfileEditModal` меняет ФИО/группу, `LinkMessengerModal` привязывает второй
+  мессенджер. Для администратора внизу встроена панель управления заявками.
+  Публичного профиля по ID нет; страница требует сессию и помечена
+  `force-dynamic`.
 - Уведомления без URL ботов при `MOCK_AUTH_ENABLED=true` пишутся в
   `.data/mock-notifications.jsonl` (`lib/server/notifications.ts`).
 - Расширенная админ-панель: `/admin` (`components/admin/AdminPanel.tsx`) с
   разделами «Заявки», «Аудитории», «Компьютеры», «Пользователи», «Настройки»,
-  «Статистика». CRUD-API — `app/api/admin/**`, проверка `requireAdmin` на
-  каждом маршруте. `PATCH /api/admin/settings` меняет пороги цветов,
-  `ai_analysis_enabled` и `map_refresh_seconds`. У ПК есть `api_url`.
+  «Статистика», «Журнал». CRUD-API — `app/api/admin/**`, проверка `requireAdmin`
+  на каждом маршруте. `PATCH /api/admin/settings` меняет пороги цветов,
+  `ai_analysis_enabled` и `map_refresh_seconds`. У ПК есть `api_url` (только
+  админ-API) и `manual_status` (ручной статус важнее статуса по заявкам).
 - Админ перетаскивает ПК в режиме «Расстановка ПК»
   (`components/admin/WorkstationPlanEditor.tsx`); позиции и подписи
   сохраняются batch-запросом `PATCH /api/admin/workstations/positions`.
@@ -69,7 +76,25 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
   (включая файлы), prevented-записи и auth_tokens, очищает cookie. Последний
   администратор удалиться не может (409). UI — в `ProfileExperience.tsx`.
 - Удаление заявки — `DELETE /api/tickets/:id` (только админ), с очисткой
-  вложений. `TicketDetailsModal` показывает быстрые ссылки в аудиторию/ПК.
+  вложений. `TicketDetailsModal` показывает историю (`ticket_events`),
+  комментарий администратора, быстрые ссылки и «Открыть снова».
+- Карта умеет искать аудиторию, масштабироваться (100–200 %), показывать
+  целиком и подсказывать свайп на телефоне. Режим цветов «Статусы/Фирменные»
+  хранится в `localStorage` (`academy-map-palette`); статус всегда виден рамкой
+  и бейджем. Контраст фирменных цветов проверяется в админке.
+- Статистика фильтруется по `days` и `room_id`; CSV выгружается на клиенте и не
+  содержит персональных данных. Журнал аудита фильтруется на сервере по
+  действию, дате, автору и тексту.
+- Безопасность: `proxy.ts` выставляет CSP с nonce (`script-src` + строгий
+  `strict-dynamic`), `X-Content-Type-Options`, `X-Frame-Options`,
+  `Referrer-Policy`, `Permissions-Policy` и проверяет `Origin`/`Referer` у
+  мутирующих браузерных запросов (`403 ORIGIN_MISMATCH`). Исключения —
+  `/api/auth/confirm` и `/api/internal/*` с внутренним ключом. CSP с nonce
+  требует динамического рендера, поэтому layout читает `headers()`.
+- `auth/init`, `auth/link/init` и AI имеют in-memory rate-limit; это один
+  инстанс. При горизонтальном масштабировании нужен Redis/БД.
+- PWA: при обновлении Service Worker показывается баннер; при изменении
+  offline-страницы/статики поднимайте `CACHE_NAME` в `public/sw.js`.
 - Карта и схема класса — SVG и конфиги `config/floorplan.ts`,
   `config/workstations.ts`.
 
@@ -106,18 +131,24 @@ npm install
 npm run setup:local     # создаёт .env.local, не перезаписывает существующий
 npm run dev
 npm run typecheck
+npm test
+npm run seed:check
 npm run build
-npm run smoke           # на запущенном сервере; меняет локальную мок-БД
+npm run smoke           # самодостаточный: временный сервер и DATA_DIR
+npm run cleanup         # просроченные токены и файлы без ссылок
 npm run lan:info
 ```
 
 - `.env.local`, `.data`, `.next`, `node_modules`, загрузки — в `.gitignore`.
   Не печатайте и не коммитьте секреты.
-- `npm run smoke` требует `MOCK_AUTH_ENABLED=true` и запущенный сервер.
-- Браузерная проверка ранее выполнялась через Playwright + Edge: вход,
-  onboarding, карта, выбор ПК, ИИ-сценарии, админка, QR с тестовым видеопотоком,
-  PWA/offline, мобильный viewport, светлая/тёмная тема. Playwright не входит в
-  зависимости проекта.
+- `npm run smoke` не требует ручного сервера и не меняет `.data`;
+  `npm run smoke:api` — live-вариант для уже запущенного сервера (меняет его
+  данные).
+- Браузерная проверка ранее выполнялась через Playwright + Edge, а после
+  последних изменений — через headless Edge/CDP: CSP, карта (поиск, палитра,
+  масштаб, мобильная подсказка), админ-статистика, профиль, привязка Max, дубль
+  заявки, история, offline-fallback и баннер обновления Service Worker.
+  Playwright в зависимости не входит.
 - Страницы и API — App Router. Полезные документы Next.js 16 лежат в
   `node_modules/next/dist/docs/`; особенно
   `app/guides/preventing-flash-before-hydration.md`.
@@ -126,19 +157,17 @@ npm run lan:info
 
 - `README.md` — обзор, запуск, скриншоты, ограничения.
 - `docs/API.md` — REST-контракты и коды ошибок.
+- `docs/openapi.yaml` — машиночитаемая спецификация OpenAPI.
 - `docs/INTEGRATION.md` — PostgreSQL, боты, Qwen.
 - `docs/LAN.md` — доступ с ПК колледжа, HTTPS/Nginx и почему автоматический
   мониторинг всех ПК — отдельный модуль.
 - `STATUS.docx` — статус проекта простыми словами: что готово, что не сделано
   и отдельный список всех заглушек с местами замены.
-- Тема, LAN-скрипты и документация уже реализованы; PWA, QR, ИИ-fallback и
-  админка работают. Профили пользователя и администратора реализованы.
-  Статус ПК формируется по заявкам и ручным статусам администратора; поле
-  `api_url` готово для будущего агента мониторинга, само подключение к ПК по
-  сети в часть №2 не входит.
-- При изменении offline-страницы или её статики поднимайте версию
-  `CACHE_NAME` в `public/sw.js`, иначе у установленных PWA останется старый
-  offline-кэш.
+- Тема, LAN-скрипты и документация реализованы; PWA с баннером обновления, QR,
+  ИИ-fallback, админка, статистика с CSV, журнал аудита, редактирование профиля
+  и привязка второго мессенджера работают. Статус ПК формируется по заявкам и
+  ручным статусам администратора; `api_url` только в админ-API и не уходит в
+  AI. Подключение к ПК по сети в часть №2 не входит.
 - GitHub: `https://github.com/Holzzzzz/academy-support-web` (владелец Holzzzzz).
   Публикация должна выполняться без хардкода токенов.
 

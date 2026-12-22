@@ -1,5 +1,7 @@
 import type {
+  AdminAuditEntry,
   Attachment,
+  AuthPurpose,
   AuthTokenRecordBase,
   PreventedTicketRecord,
   Provider,
@@ -7,6 +9,7 @@ import type {
   SpecsProfileId,
   SvgCoords,
   SystemSettings,
+  TicketEventType,
   TicketPriority,
   TicketStatus,
   User,
@@ -36,6 +39,19 @@ export interface StoredAttachment extends Attachment {
   created_at: string;
 }
 
+export interface StoredTicketEvent {
+  id: number;
+  ticket_id: number;
+  type: TicketEventType;
+  from_status: TicketStatus | null;
+  to_status: TicketStatus | null;
+  comment: string | null;
+  actor_id: number | null;
+  actor_name: string;
+  actor_role: UserRole | "system";
+  created_at: string;
+}
+
 export interface StoredRoom {
   id: number;
   number: string;
@@ -59,6 +75,7 @@ export interface StoredWorkstation {
   pos_x: number;
   pos_y: number;
   status: WorkstationStatus;
+  manual_status: WorkstationStatus | null;
   qr_token: string;
   api_url: string | null;
   specs: WorkstationSpecs;
@@ -75,14 +92,18 @@ export interface MockDatabase {
   rooms: StoredRoom[];
   workstations: StoredWorkstation[];
   tickets: StoredTicket[];
+  ticket_events: StoredTicketEvent[];
   attachments: StoredAttachment[];
   prevented_tickets: PreventedTicketRecord[];
   settings: SystemSettings;
+  audit_logs: AdminAuditEntry[];
 }
 
 export interface CreateAuthTokenRecord {
   token: string;
   provider: Provider;
+  purpose: AuthPurpose;
+  link_user_id: number | null;
   expires_at: string;
   created_at: string;
   now: Date;

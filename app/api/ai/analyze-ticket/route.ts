@@ -27,6 +27,10 @@ export async function POST(request: NextRequest) {
   try {
     const user = await requireUser(request);
     enforceRateLimit(`ai:${user.id}`, 30, 60_000);
+    const settings = await repository.getSettings();
+    if (!settings.ai_analysis_enabled) {
+      throw new ApiError(403, "AI_DISABLED", "ИИ-анализ отключён администратором.");
+    }
     const body = await readJsonObject(request);
     const roomId = positiveInt(body.room_id, "room_id");
     const room = await repository.getRoom(roomId);
@@ -75,7 +79,6 @@ export async function POST(request: NextRequest) {
         .map((station) => ({
           id: station.id,
           label: station.label,
-          api_url: station.api_url,
           specs: station.specs,
         })),
       raw_description: description,

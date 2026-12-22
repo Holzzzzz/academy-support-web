@@ -30,6 +30,8 @@ export function toSessionUser(user: User): SessionUser {
     username: user.username,
     telegram_id: user.telegram_id,
     max_id: user.max_id,
+    telegram_username: user.telegram_username,
+    max_username: user.max_username,
     display_name: displayName(user),
     initials: initialsOf(user.first_name, user.last_name),
     is_profile_complete: isProfileComplete(user),

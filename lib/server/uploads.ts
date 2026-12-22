@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import {
   MAX_PHOTO_BYTES,
@@ -170,6 +170,52 @@ export async function removeUploadUrls(urls: string[]): Promise<void> {
       await rm(parent, { force: true }).catch(() => undefined);
     }),
   );
+}
+
+async function walkFiles(dir: string): Promise<string[]> {
+  let entries;
+  try {
+    entries = await readdir(dir, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const files: string[] = [];
+  for (const entry of entries) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...(await walkFiles(fullPath)));
+    } else if (entry.isFile()) {
+      files.push(fullPath);
+    }
+  }
+  return files;
+}
+
+/**
+ * Находит файлы в uploads/tickets, на которые нет ссылки в БД.
+ * Файлы моложе olderThan не трогаем: это может быть незавершённая загрузка.
+ */
+export async function findOrphanUploadUrls(
+  referencedUrls: string[],
+  olderThan: Date,
+): Promise<string[]> {
+  const root = resolveUploadsDir();
+  const known = new Set(referencedUrls);
+  const cutoff = olderThan.getTime();
+  const files = await walkFiles(path.join(root, "tickets"));
+  const orphans: string[] = [];
+  for (const filePath of files) {
+    const relative = path.relative(root, filePath).split(path.sep).join("/");
+    const url = `/uploads/${relative}`;
+    if (known.has(url)) continue;
+    try {
+      const info = await stat(filePath);
+      if (info.mtimeMs <= cutoff) orphans.push(url);
+    } catch {
+      // Файл исчез между чтением каталога и stat.
+    }
+  }
+  return orphans;
 }
 
 const CONTENT_TYPES: Record<string, string> = {

@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      JWT_SECRET: ci-jwt-secret-xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+      INTERNAL_API_KEY: ci-internal-key-1234567890
+      APP_URL: http://127.0.0.1:3000
+      API_URL: http://127.0.0.1:3000
+      DATA_DIR: ${{ runner.temp }}/academy-ci-data
+      MOCK_AUTH_ENABLED: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run seed:check
+      - run: npm run build
+      - run: npm run smoke

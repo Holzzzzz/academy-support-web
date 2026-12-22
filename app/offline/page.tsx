@@ -3,8 +3,6 @@ import { Logo } from "@/components/brand/Logo";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { Icon } from "@/components/ui/Icon";
 
-export const dynamic = "force-static";
-
 export const metadata: Metadata = {
   title: "Нет подключения",
   description: "Страница недоступна без интернета.",
